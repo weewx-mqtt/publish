@@ -40,12 +40,19 @@ import weewx
 import weewx.defaults
 from weewx.engine import StdService
 from user import mqttcommon
+from user import weewx_common
 # pylint: enable=wrong-import-position
 
 # All the weewx-mqtt extensions ship their own copy of mqttcommon. Fail loudly when the
 # loaded copy is older than this extension needs, instead of with a mysterious error later.
 if getattr(mqttcommon, 'MQTTCOMMON_API', (0, 0)) < (1, 3):
     raise ImportError("user.mqttcommon is too old. An older weewx-mqtt extension likely overwrote it during"
+                      " install; reinstall or upgrade all the weewx-mqtt extensions.")
+
+# All the weewx-mqtt extensions ship their own copy of the shared configuration-validation core.
+# Fail loudly when the loaded copy is older than this extension needs, instead of with a mysterious error later.
+if getattr(weewx_common, 'WEEWX_COMMON_API', (0, 0)) < (1, 0):
+    raise ImportError("user.weewx_common is too old. An older weewx-mqtt extension likely overwrote it during"
                       " install; reinstall or upgrade all the weewx-mqtt extensions.")
 
 VERSION = "2.0.0-rc02a"
