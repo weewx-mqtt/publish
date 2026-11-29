@@ -5,10 +5,11 @@ WEEWX_TOOL_PATH=${WEEWX_TOOL_PATH:-$HOME/weewx_code/weewx-extensions/development
 export WEEWX_MODULE_NAME=mqttpublish
 
 # What the analyze-test workflow lints.
-export WEEWX_LINT_PATHS='./bin/user/mqttpublish.py ./bin/user/mqttarchivevalues.py ./bin/user/mqttconfigha.py ./bin/user/mqttaggregatevalues.py ./bin/user/mqtthaconfig.py ./bin/user/mqttcommon.py ./bin/user/mqttmessagetracker.py ./bin/user/mqtttracker.py'
+export WEEWX_LINT_PATHS='./bin/user/mqttpublish.py ./bin/user/mqttarchivevalues.py ./bin/user/mqttconfigha.py ./bin/user/mqttaggregatevalues.py ./bin/user/mqtthaconfig.py ./bin/user/mqttcommon.py ./bin/user/mqttmessagetracker.py ./bin/user/mqtttracker.py ./bin/user/weewx_common.py'
 
 # The shared repositories this repository vendors.
-export WEEWX_COMMON_REPOS='https://github.com/weewx-mqtt/mqttcommon'
+export WEEWX_COMMON_REPOS='https://github.com/weewx-mqtt/mqttcommon
+https://github.com/weewx-extensions/weewx-common'
 
 # The suites the analyze-test workflow runs.
 export WEEWX_TEST_SUITES='unit integ'

@@ -478,6 +478,7 @@ class MQTTPublishInstaller(ExtensionInstaller):
                                     'bin/user/mqttaggregatevalues.py',
                                     'bin/user/mqttarchivevalues.py',
                                     'bin/user/mqttcommon.py',
+                                    'bin/user/weewx_common.py',
                                     'bin/user/mqttmessagetracker.py',
                                     'bin/user/mqtttracker.py',
                                     ])]
