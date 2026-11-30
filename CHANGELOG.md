@@ -36,6 +36,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   them, and `[[topics]][[[topic-name]]]` and `[[[[fields]]]][[[[[field-name]]]]]` are checked against
   the option reference. `stop_on_validation_errors` controls whether the errors stop WeeWX from
   starting or are only logged (the default).
+- The `MQTTArchiveValues` plugin now exposes a `MQTTArchiveValuesConfiguration` validator, wired in
+  via `MQTTPlugin.configuration`, for the upcoming shared configurator to run against each configured
+  plugin section.
+- The `MQTTArchiveValues` plugin now supports `ignore_fields` and `add_fields` in the topic section
+  (`[[topics]][[[topic-name]]]`), so each topic can tune which archive fields it carries; the
+  plugin-level options are deprecated but still honoured as the default for every topic.
 - Direct logging and the bounded in-flight drain now come from the shared `user.mqttcommon` (API 1.3).
 - Added a wait_for_inflight option, so shutdown can wait for paho to confirm in-flight messages.
 - Improved shutdown logic flow, with timeouts when stopping threads/processes.

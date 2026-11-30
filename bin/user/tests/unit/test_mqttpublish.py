@@ -346,6 +346,10 @@ class TestConfigurationValidation(unittest.TestCase):
         self.assertEqual(error_msgs, [])
         self.assertEqual(warn_msgs, [])
 
+class TestPluginConfigurationContract(unittest.TestCase):
+    def test_a_plugin_without_a_validator_gets_presence_only_checks(self):
+        self.assertIsNone(user.mqttpublish.MQTTPlugin.configuration)
+
 class TestConfigurePlugins(unittest.TestCase):
     @staticmethod
     def _build_service(config_dict):

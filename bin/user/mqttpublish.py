@@ -427,6 +427,12 @@ def mqtt_connection_options(service_dict, default_clientid=None):
 
 class MQTTPlugin():  # pylint: disable=too-few-public-methods
     """ Common plugin initialization. """
+
+    # The optional ConfigValidator for this plugin's section. The configurator runs it when it is
+    # set and falls back to a presence-only check when it is None, so third-party plugins need
+    # nothing extra.
+    configuration = None
+
     def __init__(self, logger_queue, name, plugin_dict):
         self.logger_queue = logger_queue
         self.plugin_dict = weeutil.config.deep_copy(plugin_dict)
