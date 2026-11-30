@@ -200,6 +200,152 @@ class TestInit(unittest.TestCase):
 
         self.assertEqual(SUT.weewx_dict['defaults']['Station']['altitude'], '111, foot')
 
+    def test_an_error_is_only_logged_by_default(self):
+        _SUT, _, mock_logger, _ = self._build_service({
+            'MQTTPublish': {
+                'nosuchoption': '1',
+                'topics': {},
+            }
+        })
+
+        mock_logger.error.assert_any_call(None, 'Unknown option, MQTTPublish-nosuchoption.')
+
+    def test_an_error_stops_startup_when_stop_is_true(self):
+        with self.assertRaises(ValueError) as context:
+            self._build_service({
+                'MQTTPublish': {
+                    'stop_on_validation_errors': 'true',
+                    'nosuchoption': '1',
+                    'topics': {},
+                }
+            })
+
+        self.assertEqual(str(context.exception), 'Unknown option, MQTTPublish-nosuchoption.')
+
+    def test_a_disabled_service_is_not_validated(self):
+        # The installer template ships a disabled service with a REPLACE_ME topic, which the
+        # validator would otherwise reject and stop WeeWX from starting.
+        with mock.patch('user.mqttcommon.Logger') as mock_logger:
+            user.mqttpublish.MQTTPublish(mock.Mock(), configobj.ConfigObj({
+                'MQTTPublish': {
+                    'enable': 'false',
+                    'topics': {'REPLACE_ME': {}},
+                },
+            }))
+
+        mock_logger.return_value.error.assert_not_called()
+
+class TestConfigurationValidation(unittest.TestCase):
+    @staticmethod
+    def _validate(section):
+        """ Run the structural validator over an MQTTPublish section. """
+        configuration = user.mqttpublish.MQTTPublishConfiguration()
+        error_msgs = []
+        warn_msgs = []
+        configuration.validate('MQTTPublish',
+                               "",
+                               section,
+                               section_configspec=configuration.config_spec['MQTTPublish'],
+                               section_deprecated_options=user.mqttpublish.MQTTPublishConfiguration.deprecated_options,
+                               error_msgs=error_msgs,
+                               warn_msgs=warn_msgs)
+        return error_msgs, warn_msgs
+
+    def test_a_valid_configuration_has_no_messages(self):
+        error_msgs, warn_msgs = self._validate(configobj.ConfigObj({
+            'enable': 'true',
+            'stop_on_validation_errors': 'false',
+            'qos': '1',
+            'tls': {'enable': 'false'},
+            'availability_topic': {'topic': 'status'},
+            'topics': {
+                'weather': {
+                    'publish': 'true',
+                    'binding': 'loop',
+                    'fields': {
+                        'outTemp': {
+                            'name': 'outTemp',
+                            'ignore': 'false',
+                        },
+                    },
+                },
+            },
+        }))
+
+        self.assertEqual(error_msgs, [])
+        self.assertEqual(warn_msgs, [])
+
+    def test_unknown_top_level_option(self):
+        error_msgs, _ = self._validate(configobj.ConfigObj({'nosuchoption': '1'}))
+
+        self.assertEqual(error_msgs, ['Unknown option, MQTTPublish-nosuchoption.'])
+
+    def test_unknown_topic_option(self):
+        error_msgs, _ = self._validate(configobj.ConfigObj({
+            'topics': {'weather': {'bogus': '2'}},
+        }))
+
+        self.assertEqual(error_msgs, ['Unknown option, MQTTPublish-topics-weather-bogus.'])
+
+    def test_unknown_field_option(self):
+        error_msgs, _ = self._validate(configobj.ConfigObj({
+            'topics': {'weather': {'fields': {'outTemp': {'nonsense': '3'}}}},
+        }))
+
+        self.assertEqual(error_msgs, ['Unknown option, MQTTPublish-topics-weather-fields-outTemp-nonsense.'])
+
+    def test_the_placeholder_topic_is_required(self):
+        error_msgs, _ = self._validate(configobj.ConfigObj({
+            'topics': {'REPLACE_ME': {}},
+        }))
+
+        self.assertEqual(error_msgs, ['A value is required for MQTTPublish-topics-REPLACE_ME.'])
+
+    def test_deprecated_lwt_is_an_error(self):
+        error_msgs, _ = self._validate(configobj.ConfigObj({'lwt': {'topic': 'status'}}))
+
+        self.assertEqual(error_msgs, ["'[[lwt]]' is deprecated, use '[[availability_topic]]'."])
+
+    def test_deprecated_publishweewx_is_an_error(self):
+        error_msgs, _ = self._validate(configobj.ConfigObj({'PublishWeeWX': {'host': 'localhost'}}))
+
+        self.assertEqual(error_msgs,
+                         ["'PublishWeeWX' is deprecated, move its options to the top level '[MQTTPublish]'."])
+
+    def test_deprecated_aggregates_is_an_error(self):
+        error_msgs, _ = self._validate(configobj.ConfigObj({
+            'topics': {'weather': {'aggregates': 'avg'}},
+        }))
+
+        self.assertEqual(error_msgs, ["'[aggregates]' is deprecated, it has moved to a plugin, "
+                                      "see https://weewx-mqtt.github.io/publish/plugins/aggregatevalues/."])
+
+    def test_deprecated_binding_is_a_warning(self):
+        error_msgs, warn_msgs = self._validate(configobj.ConfigObj({'binding': 'archive'}))
+
+        self.assertEqual(error_msgs, [])
+        self.assertEqual(warn_msgs, ["'binding' is deprecated, it is no longer used."])
+
+    def test_deprecated_retry_options_are_warnings(self):
+        error_msgs, warn_msgs = self._validate(configobj.ConfigObj({
+            'max_retries': '1',
+            'wait_between_retries': '1',
+            'wait_for_connection': '1',
+        }))
+
+        self.assertEqual(error_msgs, [])
+        self.assertEqual(warn_msgs, ["'max_retries' is deprecated, it is no longer used.",
+                                     "'wait_between_retries' is deprecated, it is no longer used.",
+                                     "'wait_for_connection' is deprecated, it is no longer used."])
+
+    def test_plugins_section_is_carved_out(self):
+        error_msgs, warn_msgs = self._validate(configobj.ConfigObj({
+            'plugins': {'PluginA': {'key': 'value'}},
+        }))
+
+        self.assertEqual(error_msgs, [])
+        self.assertEqual(warn_msgs, [])
+
 class TestConfigurePlugins(unittest.TestCase):
     @staticmethod
     def _build_service(config_dict):

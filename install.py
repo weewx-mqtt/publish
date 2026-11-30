@@ -30,6 +30,10 @@ MQTTPUBLISH_CONFIG = """
     # Default is true.
     enable = false
 
+    # Controls if validation errors raise an exception (stopping WeeWX from starting) or are only logged.
+    # Default is false.
+    stop_on_validation_errors = false
+
     # Controls the MQTT logging.
     # Default is false.
     log_mqtt = false

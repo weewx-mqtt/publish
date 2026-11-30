@@ -41,6 +41,7 @@ import weewx.defaults
 from weewx.engine import StdService
 from user import mqttcommon
 from user import weewx_common
+from user.weewx_common import ConfigValidator, apply_stop_on_validation_errors
 # pylint: enable=wrong-import-position
 
 # All the weewx-mqtt extensions ship their own copy of mqttcommon. Fail loudly when the
@@ -62,6 +63,314 @@ PROCESSOR_SHUTDOWN_TIMEOUT = 5
 PROCESSOR_SIGNAL_TIMEOUT = 1
 # How long the feeder waits on the input queue before checking that the worker is still running, in seconds.
 PROCESSOR_CHECK_INTERVAL = 5
+
+CONFIG_SPEC_TEXT = """ \
+[MQTTPublish]
+    # Whether the service is enabled or not.
+    # Valid values: true or false
+    # Default is true.
+    enable = false
+
+    # Controls if validation errors raise an exception (stopping WeeWX from starting) or are only logged.
+    # Default is false.
+    stop_on_validation_errors = false
+
+    # Controls the MQTT logging.
+    # Valid values: true or false
+    # Default is false.
+    log_mqtt = false
+
+    # The MQTT server.
+    # Default is localhost.
+    host = localhost
+
+    # Maximum period in seconds allowed between communications with the broker.
+    # Default is 60.
+    keepalive = 60
+
+    # password for broker authentication.
+    # Default is None.
+    password = None
+
+    # The port to connect to.
+    # Default is 1883.
+    port = 1883
+
+    # The protocol to use
+    # Valid values: MQTTv31, MQTTv311, MQTTv5
+    # Default is MQTTv311,
+    protocol = MQTTv311
+
+    # username for broker authentication.
+    # Default is None.
+    username = None
+
+    # A list of plugins for MQTTPublish.
+    # Each entry must have a corresponding section, [plugin-name] in the weewx configuration file.
+    # The plugin option in the [plugin-name] section must have a value.
+    plugins =
+
+    # Less common options follow
+
+    # The WeeWX data_binding to use when calculating aggregates.
+    # Default is wx_binding.
+    data_binding = wx_binding
+
+    # The clientid to connect with.
+    # Default is MQTTPublish-xxxx.
+    #    Where xxxx is a random number between 1000 and 9999.
+    clientid =
+
+    # The minimum number of seconds to wait between reconnect attempts.
+    # Default is 1.
+    min_delay = 1
+
+    # The maximum number of seconds to wait between reconnect attempts.
+    # Default is 120.
+    max_delay = 120
+
+    # The number of times to restart the publishing thread after an unexpected failure.
+    # Default is 2.
+    max_thread_restarts = 2
+
+    # Controls if preparation and publishing is run in a separate thread or process.
+    # Valid values: true or false
+    # Default is false.
+    multiprocess = false
+
+    # The number of seconds to wait, when shutting down, for paho to confirm the messages
+    # published by MQTTPublish that are still in flight.
+    # Default is 2.
+    wait_for_inflight = 2
+
+    # The number of seconds to wait for the queue to have data to be processed.
+    # Default is 5.
+    wait_for_queue_element = 5
+
+    # The number of seconds to wait for the publishing thread to shut down.
+    # Default is 10.
+    wait_for_thread_shutdown = 10
+
+    # The following options set the default for the [[topics]] and can be overridden there.
+
+    # The minimum amount of time, in minutes, between publication of the 'full set' of data.
+    # Default is 0.
+    minimum_interval = 0
+
+    # The QOS level to publish to.
+    # Default is 0.
+    qos = 0
+
+    # The MQTT retain flag.
+    # Valid values: true or false
+    # Default is false.
+    retain = false
+
+    # Allows one to 'tune' if a value should be considered equal to the previous published value.
+    # Default is 0.
+    suppression_threshold = 0
+
+    # The format of the MQTT payload.
+    # Valid values: individual, json, keyword
+    # Default is json.
+    type = json
+
+    # The following options set the default for the [[[[fields]]]] and can be overridden there.
+
+    # Controls if the WeeWX unit label should be appended to the data being published.
+    # Valid values: true or false
+    # Default is true.
+    append_unit_label = true
+
+    # The data type conversion to apply to the data being published.
+    # Default is string.
+    conversion_type = string
+
+    # The formatting to apply to the data being published.
+    # Default is None.
+    format_string = None
+
+    # The rounding to apply to the data being published.
+    # It will only be applied to data type of float.
+    # Default is None.
+    round = None
+
+    # Monitoring options follow.
+    # Set to the logging level the information should be logged at.
+    # Valid values: DEBUG, INFO, ERROR
+    # Default is None, meaning that nothing is logged.
+
+    # Used to monitor execution time of plugins that are run via the on_connect callback.
+    monitor_on_connect = None
+
+    # Used to monitor execution time of plugins that are run via the on_disconnect callback.
+    monitor_on_disconnect = None
+
+    # Used to monitor execution time of plugins that are run via the on_message callback.
+    monitor_on_message = None
+
+    # Used to monitor execution time of plugins that are run via the on_publish callback.
+    monitor_on_publish = None
+
+    # Used to monitor execution time of plugins that are run via the on_weewx_data callback.
+    monitor_on_weewx_data = None
+
+    # Used to monitor execution time of plugins that are run via the update_record callback.
+    monitor_record_update = None
+
+    # Used to monitor the size of the data queue and the time it takes to process each queue element.
+    monitor_queue = None
+
+    # The TLS options that are passed to tls_set method of the MQTT client.
+    # For additional information see, https://eclipse.org/paho/clients/python/docs/strptime-format-codes
+    [[tls]]
+        # Turn tls on and off.
+        # Default is true.
+        enable = false
+
+        # Path to the Certificate Authority certificate files that are to be treated as trusted by this client.
+        ca_certs =
+
+        # The PEM encoded client certificate and private keys.
+        # Default is None
+        certfile = None
+
+        # The certificate requirements that the client imposes on the broker.
+        # Valid values: none, optional, required
+        # Default is required,
+        certs_required = required
+
+        # The encryption ciphers that are allowable for this connection. Specify None to use the defaults
+        # Default is None.
+        ciphers = None
+
+        # The private keys.
+        # Default is None
+        keyfile = None
+
+        # The version of the SSL/TLS protocol to be used.
+        # Valid values: sslv2, sslv23, sslv3, tls, tlsv1, tlsv11, tlsv12.
+        # Default is tlsv12.
+        tls_version = tlsv12
+
+    # The availability topic, used to publish the availability of MQTTPublish.
+    # For additional information see, https://weewx-mqtt.github.io/publish/common-options/availability-topic/
+    [[availability_topic]]
+        # The topic that the availability status will be published on.
+        # Default is 'status'.
+        topic = 'status'
+
+        # The message sent when MQTTPublish comes online.
+        # Default is 'online'.
+        online_payload = 'online'
+
+        # The message sent when MQTTPublish goes offline.
+        # Default is 'offline'.
+        offline_payload = 'offline'
+
+    # The topics to publish.
+    # For additional information see, https://weewx-mqtt.github.io/publish/common-options/topics/
+    [[topics]]
+        # The first topic to publish.
+        # For additional information see, https://weewx-mqtt.github.io/publish/common-options/topics/topic-name/
+        [[[REPLACE_ME]]]
+            # Controls if the topic is published.
+            # Valid values: true or false
+            # Default is true.
+            publish = true
+
+            # The WeeWX event binding.
+            # Valid values: loop, archive, loop, archive
+            # Default is archive, loop.
+            binding = archive, loop
+
+            # Units for data published to this topic.
+            # Valid values: US, METRIC, METRICWX.
+            # For more information see, http://weewx.com/docs/customizing.htm#units
+            # Default is US.
+            unit_system = US
+
+            # Less common options follow
+
+            # A comma separated list of fields that are not published.
+            # This is a short hand notation for having to configure each field and setting ignore = True in its section.
+            ignore_fields =
+
+            # A comma separated list of fields that are to be published.
+            # This is a short hand notation for having to configure each field and setting ignore = False in its section.
+            publish_fields =
+
+            # The minimum amount of time, in minutes, between publication of the 'full set' of data.
+            minimum_interval = 0
+
+            # The QOS level to publish to.
+            qos = 0
+
+            # The MQTT retain flag.
+            retain = false
+
+            # Allows one to 'tune' if a value should be considered equal to the previous published value.
+            suppression_threshold = 0
+
+            # The format of the MQTT payload.
+            # Valid values: individual, json, keyword
+            type = json
+
+            # These options set the default value for the fields of this topic.
+
+            # Controls if the WeeWX unit label should be appended to the data being published.
+            append_unit_label = true
+
+            # The data type conversion to apply to the data being published.
+            conversion_type = string
+
+            # The formatting to apply to the data being published.
+            format_string = None
+
+            # Controls if the field should be ignored (not published).
+            ignore = false
+
+            # Controls if data with a value of None should be published.
+            publish_none_value = false
+
+            # The rounding to apply to the data being published.
+            round = None
+
+            # The fields to publish.
+            # For additional information see, https://weewx-mqtt.github.io/publish/common-options/topics/topic-name/fields/
+            [[[[fields]]]]
+                # The first field to publish.
+                # For additional information see, https://weewx-mqtt.github.io/publish/common-options/topics/topic-name/fields/field-name/
+                [[[[[REPLACE_ME]]]]]
+                    # The WeeWX name of the data to be published.
+                    # Default is the config section name.
+                    name =
+
+                    # The WeeWX unit to convert the data being published to.
+                    # Default is None.
+                    unit =
+
+                    # Controls if the WeeWX unit label should be appended to the data being published.
+                    append_unit_label = true
+
+                    # The data type conversion to apply to the data being published.
+                    conversion_type = string
+
+                    # The formatting to apply to the data being published.
+                    format_string = None
+
+                    # Controls if the field should be ignored (not published).
+                    ignore = false
+
+                    # Controls if data with a value of None should be published.
+                    publish_none_value = false
+
+                    # The rounding to apply to the data being published.
+                    round = None
+
+                    # Allows one to 'tune' if a value should be considered equal to the previous published value.
+                    suppression_threshold = 0
+"""
 
 
 # Kept as a module alias so callers and tests keep their existing patch point.
@@ -534,6 +843,77 @@ class Publisher:  # pylint: disable=too-many-instance-attributes
         self.logger_queue.put(mqttcommon.Logger.create_entry(self.name, self.monitor_on_message, None,
                                                              (f"monitor: {run_time:<12.10f} on_message (delay)")))
 
+class MQTTPublishConfiguration(ConfigValidator):  # pylint: disable=too-few-public-methods
+    """ Manage the MQTTPublish configuration. """
+
+    root_section = 'MQTTPublish'
+    spec_template_name = 'REPLACE_ME'
+    required_sentinel = 'REPLACE_ME'
+    templated_section_name = 'topics'
+    reserved_subsection_name = None
+    reserved_subsection_key = None
+    nested_templated_section_name = 'fields'
+    # [[plugins]] is handled by MQTTPublish._configure_plugins, which still honors the section.
+    carve_out_sections = ('plugins',)
+
+    deprecated_options = {
+        'PublishWeeWX': {
+            'deprecated_severity': 'ERROR',
+            'deprecated_msg': "'PublishWeeWX' is deprecated, move its options to the top level '[MQTTPublish]'.",
+        },
+        'lwt': {
+            'deprecated_severity': 'ERROR',
+            'deprecated_msg': "'[[lwt]]' is deprecated, use '[[availability_topic]]'.",
+        },
+        'topics': {
+            'aggregates': {
+                'deprecated_severity': 'ERROR',
+                'deprecated_msg': ("'[aggregates]' is deprecated, it has moved to a plugin, "
+                                   "see https://weewx-mqtt.github.io/publish/plugins/aggregatevalues/."),
+            },
+        },
+        'max_retries': {
+            'deprecated_severity': 'WARN',
+            'deprecated_msg': "'max_retries' is deprecated, it is no longer used.",
+        },
+        'wait_between_retries': {
+            'deprecated_severity': 'WARN',
+            'deprecated_msg': "'wait_between_retries' is deprecated, it is no longer used.",
+        },
+        'wait_for_connection': {
+            'deprecated_severity': 'WARN',
+            'deprecated_msg': "'wait_for_connection' is deprecated, it is no longer used.",
+        },
+        'binding': {
+            'deprecated_severity': 'WARN',
+            'deprecated_msg': "'binding' is deprecated, it is no longer used.",
+        },
+    }
+
+    def __init__(self):
+        self.config_spec = configobj.ConfigObj(CONFIG_SPEC_TEXT.splitlines())
+
+    def _validate_templated_subsection(self, parent, hierarchy, section, *,
+                                       section_configspec, section_deprecated_options,
+                                       error_msgs, warn_msgs, reserved_subsection_name=None):
+        # pylint: disable=too-many-arguments
+        # Topic level deprecated options live on [[topics]], not on its template.
+        self.validate(parent, hierarchy, section,
+                      section_configspec=section_configspec,
+                      section_deprecated_options=self.deprecated_options.get(self.templated_section_name, {}),
+                      error_msgs=error_msgs,
+                      warn_msgs=warn_msgs)
+
+    def _validate_nested_templated_subsection(self, parent, hierarchy, section, subsection, *,
+                                              section_configspec, section_deprecated_options,
+                                              error_msgs, warn_msgs):
+        # pylint: disable=too-many-arguments
+        self.validate(subsection, hierarchy, section[subsection],
+                      section_configspec=section_configspec[self.spec_template_name],
+                      section_deprecated_options=section_deprecated_options,
+                      error_msgs=error_msgs,
+                      warn_msgs=warn_msgs)
+
 class MQTTPublish(StdService):  # pylint: disable=too-many-instance-attributes
     """ A service to publish WeeWX loop and/or archive data to MQTT. """
     def __init__(self, engine, config_dict):
@@ -555,14 +935,13 @@ class MQTTPublish(StdService):  # pylint: disable=too-many-instance-attributes
         self.logger.debug(None, f"Sanitized configuration (removed: {', '.join(exclude_keys)}): "
                                 f"{sanitized_service_dict}.")
 
-        #  backwards compatibility
-        if 'PublishWeeWX' in service_dict.sections:
-            raise ValueError("'PublishWeeWX' is deprecated, move its options to the top level '[MQTTPublish]'.")
-
         self.enable = to_bool(service_dict.get('enable', True))
         if not self.enable:
             self.logger.info(None, "Not enabled, exiting.")
             return
+
+        # Report deprecated and unknown options before anything is configured from them.
+        self._validate_configuration(service_dict)
 
         self.logger.log_environment(config_dict, VERSION)
 
@@ -579,8 +958,6 @@ class MQTTPublish(StdService):  # pylint: disable=too-many-instance-attributes
         self.thread_restarts = 0
 
         self.wait_for_thread_shutdown = to_int(service_dict.get('wait_for_thread_shutdown', 10))
-
-        self._log_deprecated_options(service_dict)
 
         self.data_queue = Queue.Queue()
         # Everything the queue processor needs, other than the queues it reads from and logs to.
@@ -651,14 +1028,28 @@ class MQTTPublish(StdService):  # pylint: disable=too-many-instance-attributes
             weeutil.config.merge_config(weewx_dict['defaults'], config_dict['StdReport']['Defaults'])
         return weewx_dict
 
-    def _log_deprecated_options(self, service_dict):
-        """ Warn about options that are deprecated and no longer used. """
-        if 'binding' in service_dict:
-            self.logger.info(None, "'binding' is deprecated, it is no longer used.")
+    def _validate_configuration(self, service_dict):
+        """ Check the configuration structure, reporting unknown and deprecated options. """
+        configuration = MQTTPublishConfiguration()
+        error_msgs = []
+        warn_msgs = []
+        configuration.validate(MQTTPublishConfiguration.root_section,
+                               "",
+                               service_dict,
+                               section_configspec=configuration.config_spec[MQTTPublishConfiguration.root_section],
+                               section_deprecated_options=MQTTPublishConfiguration.deprecated_options,
+                               error_msgs=error_msgs,
+                               warn_msgs=warn_msgs)
 
-        for option in ('max_retries', 'wait_between_retries', 'wait_for_connection'):
-            if option in service_dict:
-                self.logger.info(None, f"'{option}' is deprecated, it is no longer used.")
+        # Unknown options were ignored before the shared validator, so stopping on them is opt-in;
+        # set 'stop_on_validation_errors = true' to stop WeeWX from starting instead of logging.
+        apply_stop_on_validation_errors(service_dict, error_msgs,
+                                        warn_msgs=warn_msgs,
+                                        read=lambda cfg: cfg.get('stop_on_validation_errors', False),
+                                        to_bool=to_bool,
+                                        on_warn=lambda msg: self.logger.info(None, msg),
+                                        on_error=lambda msg: self.logger.error(None, msg),
+                                        raise_error=ValueError)
 
     def _configure_mqtt(self, service_dict):
         """ Configure the mqtt connection and monitoring options. """
@@ -666,10 +1057,6 @@ class MQTTPublish(StdService):  # pylint: disable=too-many-instance-attributes
         mqtt_config['wait_for_queue_element'] = to_int(service_dict.get('wait_for_queue_element', 5))
         mqtt_config['wait_for_inflight'] = to_int(service_dict.get('wait_for_inflight', 2))
         mqtt_config['log_mqtt'] = to_bool(service_dict.get('log_mqtt', False))
-
-        mqtt_config['lwt'] = service_dict.get('lwt')
-        if mqtt_config['lwt'] is not None:
-            raise ValueError("'[[lwt]]' is deprecated, use '[[availability_topic]]'.")
 
         mqtt_config['lwt'] = service_dict.get('availability_topic', {})
 
@@ -742,9 +1129,6 @@ class MQTTPublish(StdService):  # pylint: disable=too-many-instance-attributes
         fields = self._configure_topic_fields(field_options, topic_dict.get('fields', None))
         self._apply_field_list_overrides(topic_dict, fields)
 
-        if topic_dict.get('aggregates'):
-            raise ValueError("'[aggregates]' is deprecated, it has moved to a plugin, "
-                             "see https://weewx-mqtt.github.io/publish/plugins/aggregatevalues/.")
         # ToDo: add a check that ignore_field and publish_field are mutually exclusive
         # ToDo: Could go as far making sure there are no fully configured fields...
 

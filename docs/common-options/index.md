@@ -100,6 +100,15 @@ Each entry must have a corresponding section, [plugin-name] in the weewx configu
 The plugin option in the [plugin-name] section must have a value.
 The default is an empty (not set) list.
 
+#### stop_on_validation_errors
+
+Controls if validation errors raise an exception (stopping WeeWX from starting) or are only logged.
+The default value is `false`.
+
+MQTTPublish checks the structure of its configuration at startup, reporting unknown options and
+deprecated options before anything is configured from them. The errors are logged and startup
+continues; set it to `true` to stop WeeWX from starting instead.
+
 #### wait_between_retries
 
 Deprecated and no longer used. Reconnection is now handled by the paho mqtt network loop,

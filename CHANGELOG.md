@@ -31,6 +31,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Enhancements
 
+- Validate the MQTTPublish configuration at startup with the shared `user.weewx_common` validator
+  (API 1.0). Unknown options and deprecated options are reported before anything is configured from
+  them, and `[[topics]][[[topic-name]]]` and `[[[[fields]]]][[[[[field-name]]]]]` are checked against
+  the option reference. `stop_on_validation_errors` controls whether the errors stop WeeWX from
+  starting or are only logged (the default).
 - Direct logging and the bounded in-flight drain now come from the shared `user.mqttcommon` (API 1.3).
 - Added a wait_for_inflight option, so shutdown can wait for paho to confirm in-flight messages.
 - Improved shutdown logic flow, with timeouts when stopping threads/processes.
