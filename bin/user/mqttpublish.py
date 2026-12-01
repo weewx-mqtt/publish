@@ -2014,13 +2014,68 @@ See https://weewx-mqtt.github.io/publish/configurator-mode/ for more information
         return not (getattr(options, 'create_example', None) or getattr(options, 'print_configspec', None))
 
     def _validate_section(self, section, config, *, error_msgs, warn_msgs):
-        """ Validate the MQTTPublish section. """
+        """ Validate the MQTTPublish section and the plugins it lists. """
         configuration = MQTTPublishConfiguration()
         configuration.validate(section,
                                "",
                                config,
                                section_configspec=configuration.config_spec[MQTTPublishConfiguration.root_section],
                                section_deprecated_options=MQTTPublishConfiguration.deprecated_options,
+                               error_msgs=error_msgs,
+                               warn_msgs=warn_msgs)
+
+        # A --top-level input is only the stanza, so the plugin sections are not available.
+        # The hook is handed the stanza body; the full file the configurator loaded carries the
+        # top-level plugin sections.
+        if not getattr(self.options, 'top_level', False):
+            self._validate_plugins(self.config_dict, error_msgs, warn_msgs)
+
+    @staticmethod
+    def _validate_plugins(config, error_msgs, warn_msgs):
+        """ Validate each plugin named by the MQTTPublish section. """
+        plugins = config[MQTTPublishConfiguration.root_section].get('plugins', [])
+        if isinstance(plugins, dict):
+            error_msgs.append("'[[plugins]]' is deprecated, "
+                              "see https://weewx-mqtt.github.io/publish/plugins/.")
+            return
+
+        for plugin in to_list(plugins):
+            Configurator._validate_plugin(config, plugin, error_msgs, warn_msgs)
+
+    @staticmethod
+    def _validate_plugin(config, plugin, error_msgs, warn_msgs):
+        """ Validate one plugin's section, using its validator when it has one. """
+        if plugin not in config:
+            error_msgs.append(f"{plugin} is missing its configuration section.")
+            return
+
+        plugin_section = config[plugin]
+        # The runtime honors the deprecated 'module' form first; resolve the name the same way.
+        if plugin_section.get('module'):
+            plugin_name = f"{plugin_section['module']}.{plugin}"
+        elif plugin_section.get('plugin'):
+            plugin_name = plugin_section['plugin']
+        else:
+            error_msgs.append(f"{plugin} is missing the 'plugin' or 'module' option.")
+            return
+
+        try:
+            plugin_class = weeutil.weeutil.get_object(plugin_name)
+        except (AttributeError, ImportError, ValueError) as exception:
+            error_msgs.append(f"Unable to load the plugin '{plugin_name}': {exception}.")
+            return
+
+        # A third-party plugin without a validator is only checked for the presence of its section.
+        configuration = getattr(plugin_class, 'configuration', None)
+        if configuration is None:
+            return
+
+        configuration = configuration()
+        configuration.validate(plugin,
+                               "",
+                               plugin_section,
+                               section_configspec=configuration.config_spec[configuration.root_section],
+                               section_deprecated_options=configuration.deprecated_options,
                                error_msgs=error_msgs,
                                warn_msgs=warn_msgs)
 

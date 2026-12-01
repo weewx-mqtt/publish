@@ -126,7 +126,9 @@ class TestConfiguratorInput(unittest.TestCase):
         parser.error.assert_not_called()
 
 
-class TestValidate(unittest.TestCase):
+class ValidationHelpers(unittest.TestCase):
+    """ Shared temp-file and validate helpers for the configurator tests. """
+
     # pylint: disable=consider-using-with
 
     def setUp(self):
@@ -149,6 +151,8 @@ class TestValidate(unittest.TestCase):
         configurator = user.mqttpublish.Configurator(self.parser, options)
         return configurator.run(out=out, err=err), out.getvalue(), err.getvalue()
 
+
+class TestValidate(ValidationHelpers):
     def test_clean_section(self):
         return_code, out, err = self._validate(CLEAN_SECTION)
 
@@ -194,6 +198,102 @@ class TestValidate(unittest.TestCase):
     def test_top_level_fragment(self):
         options = self.parser.parse_args(
             ['configure', '--config', self._write('fragment.conf', '[fragment]\n    enable = false\n'),
+             '--top-level', '--validate'])
+
+        configurator = user.mqttpublish.Configurator(self.parser, options)
+
+        self.assertEqual(configurator.run(out=io.StringIO()), 0)
+
+
+class TestPluginValidation(ValidationHelpers):
+    PLUGIN_SECTION = '''
+[MQTTArchiveValues]
+    plugin = user.mqttarchivevalues.MQTTArchiveValues
+    enable = true
+    [[topics]]
+        [[[weather]]]
+'''
+
+    def test_a_valid_plugin_configuration(self):
+        return_code, out, err = self._validate('[MQTTPublish]\n    plugins = MQTTArchiveValues\n' + self.PLUGIN_SECTION)
+
+        self.assertEqual(return_code, 0)
+        self.assertEqual(out, '')
+        self.assertEqual(err, '')
+
+    def test_plugin_section_is_missing(self):
+        return_code, out, _ = self._validate('[MQTTPublish]\n    plugins = MQTTArchiveValues\n')
+
+        self.assertEqual(return_code, 1)
+        self.assertIn('MQTTArchiveValues is missing its configuration section.', out)
+
+    def test_plugin_option_is_missing(self):
+        return_code, out, _ = self._validate(
+            '[MQTTPublish]\n    plugins = MQTTArchiveValues\n\n[MQTTArchiveValues]\n    enable = true\n')
+
+        self.assertEqual(return_code, 1)
+        self.assertIn("MQTTArchiveValues is missing the 'plugin' or 'module' option.", out)
+
+    def test_plugin_module_cannot_be_loaded(self):
+        return_code, out, _ = self._validate(
+            '[MQTTPublish]\n    plugins = MQTTArchiveValues\n\n'
+            '[MQTTArchiveValues]\n    plugin = user.nosuchmodule.NoSuchPlugin\n')
+
+        self.assertEqual(return_code, 1)
+        self.assertIn("Unable to load the plugin 'user.nosuchmodule.NoSuchPlugin'", out)
+
+    def test_plugin_class_cannot_be_loaded(self):
+        return_code, out, _ = self._validate(
+            '[MQTTPublish]\n    plugins = MQTTArchiveValues\n\n'
+            '[MQTTArchiveValues]\n    plugin = user.mqttarchivevalues.NoSuchPlugin\n')
+
+        self.assertEqual(return_code, 1)
+        self.assertIn("Unable to load the plugin 'user.mqttarchivevalues.NoSuchPlugin'", out)
+
+    def test_plugin_path_is_malformed(self):
+        return_code, out, _ = self._validate(
+            '[MQTTPublish]\n    plugins = MQTTArchiveValues\n\n'
+            '[MQTTArchiveValues]\n    plugin = not_a_path\n')
+
+        self.assertEqual(return_code, 1)
+        self.assertIn("Unable to load the plugin 'not_a_path'", out)
+
+    def test_the_plugin_validator_runs_even_when_the_service_is_disabled(self):
+        return_code, out, _ = self._validate(
+            '[MQTTPublish]\n    enable = false\n    plugins = MQTTArchiveValues\n\n'
+            '[MQTTArchiveValues]\n    plugin = user.mqttarchivevalues.MQTTArchiveValues\n    bogus = 1\n')
+
+        self.assertEqual(return_code, 1)
+        self.assertIn('Unknown option, MQTTArchiveValues-bogus.', out)
+
+    def test_a_plugin_without_a_validator_is_presence_only(self):
+        return_code, out, err = self._validate(
+            '[MQTTPublish]\n    plugins = NoValidatorPlugin\n\n'
+            '[NoValidatorPlugin]\n    plugin = user.mqttpublish.MQTTPublish\n    bogus = 1\n')
+
+        self.assertEqual(return_code, 0)
+        self.assertEqual(out, '')
+        self.assertEqual(err, '')
+
+    def test_the_deprecated_plugins_mapping_is_an_error(self):
+        return_code, out, _ = self._validate(
+            '[MQTTPublish]\n    [[plugins]]\n        [[[MQTTArchiveValues]]]\n'
+            '            module = user.mqttarchivevalues\n')
+
+        self.assertEqual(return_code, 1)
+        self.assertIn("'[[plugins]]' is deprecated", out)
+
+    def test_the_legacy_module_form_resolves_the_plugin(self):
+        return_code, out, _ = self._validate(
+            '[MQTTPublish]\n    plugins = MQTTArchiveValues\n\n'
+            '[MQTTArchiveValues]\n    module = user.mqttarchivevalues\n    bogus = 1\n')
+
+        self.assertEqual(return_code, 1)
+        self.assertIn('Unknown option, MQTTArchiveValues-bogus.', out)
+
+    def test_top_level_skips_the_plugin_checks(self):
+        options = self.parser.parse_args(
+            ['configure', '--config', self._write('fragment.conf', '[fragment]\n    plugins = MQTTArchiveValues\n'),
              '--top-level', '--validate'])
 
         configurator = user.mqttpublish.Configurator(self.parser, options)
