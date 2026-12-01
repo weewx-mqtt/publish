@@ -31,8 +31,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Enhancements
 
+- Added configure mode to the `mqttpublish` command, using the shared `user.weewx_common` configurator
+  (API 1.2): `--create-example`, `--print-configspec`, `--validate`, `--export`, `--add-from`,
+  `--update-from`, `--replace-with`, `--remove`, `--output`, `--no-backup`, `--top-level`, and
+  `--enable` for the `[MQTTPublish]` section, plus a `simulate` command for test loop packets.
+- The configure mode validates each plugin named by the `[MQTTPublish]` `plugins` option: a missing
+  plugin section, a missing or unresolvable plugin path, and the deprecated `[[plugins]]` mapping are
+  errors, and the validator of a plugin that provides one runs as well. Plugins without a validator
+  are presence-only.
 - Validate the MQTTPublish configuration at startup with the shared `user.weewx_common` validator
-  (API 1.0). Unknown options and deprecated options are reported before anything is configured from
+  (API 1.2). Unknown options and deprecated options are reported before anything is configured from
   them, and `[[topics]][[[topic-name]]]` and `[[[[fields]]]][[[[[field-name]]]]]` are checked against
   the option reference. `stop_on_validation_errors` controls whether the errors stop WeeWX from
   starting or are only logged (the default).
