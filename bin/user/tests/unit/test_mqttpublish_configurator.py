@@ -275,6 +275,22 @@ class TestPluginValidation(ValidationHelpers):
         self.assertEqual(out, '')
         self.assertEqual(err, '')
 
+    def test_a_plugin_validator_validates_nested_sections(self):
+        return_code, out, _ = self._validate(
+            '[MQTTPublish]\n    plugins = MQTTAggregateValues\n\n'
+            '[MQTTAggregateValues]\n'
+            '    plugin = user.mqttaggregatevalues.MQTTAggregateValues\n'
+            '    [[topics]]\n'
+            '        [[[weather]]]\n'
+            '            [[[[rainSumDay]]]]\n'
+            '                observation = rain\n'
+            '                aggregation = sum\n'
+            '                period = day\n'
+            '                bogus = 1\n')
+
+        self.assertEqual(return_code, 1)
+        self.assertIn('Unknown option, MQTTAggregateValues-topics-weather-rainSumDay-bogus.', out)
+
     def test_the_deprecated_plugins_mapping_is_an_error(self):
         return_code, out, _ = self._validate(
             '[MQTTPublish]\n    [[plugins]]\n        [[[MQTTArchiveValues]]]\n'

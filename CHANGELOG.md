@@ -47,6 +47,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The `MQTTArchiveValues` plugin now exposes a `MQTTArchiveValuesConfiguration` validator, wired in
   via `MQTTPlugin.configuration`, for the upcoming shared configurator to run against each configured
   plugin section.
+- The `MQTTAggregateValues` plugin now exposes a `MQTTAggregateValuesConfiguration` validator,
+  covering `offset` and `[[topics]][[[topic-name]]][[[[observation-name]]]]`.
 - The `MQTTArchiveValues` plugin now supports `ignore_fields` and `add_fields` in the topic section
   (`[[topics]][[[topic-name]]]`), so each topic can tune which archive fields it carries; the
   plugin-level options are deprecated but still honoured as the default for every topic.

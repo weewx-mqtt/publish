@@ -325,6 +325,10 @@ MQTTPUBLISH_CONFIG = """
                 # Valid values: hour, day, week, month, year, yesterday, last24hours, last7days, last31days, last366days
                 period =
 
+                # How often, in minutes, to recalculate the aggregate.
+                # Default depends on the period.
+                calculation_interval =
+
 [MQTTArchiveValues]
     # --------------------------------------------------------------------------------
     # A MQTTPublish 'plugin' to augment the WeeWX loop data being published with WeeWX archive values.

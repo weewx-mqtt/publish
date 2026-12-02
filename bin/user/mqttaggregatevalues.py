@@ -10,6 +10,8 @@ import datetime
 import time
 import traceback
 
+import configobj
+
 import weewx
 import weewx.manager
 import weeutil
@@ -18,6 +20,58 @@ from weeutil.weeutil import to_bool, to_int, startOfInterval, TimeSpan
 
 import user.mqttcommon
 import user.mqttpublish
+import user.weewx_common
+
+CONFIG_SPEC_TEXT = """ \
+[MQTTAggregateValues]
+    # The plugin to be used.
+    plugin = user.mqttaggregatevalues.MQTTAggregateValues
+
+    # Whether the plugin is enabled or not.
+    # Valid values: true or false
+    # Default is true.
+    enable = true
+
+    # Start of day offset in hours.
+    # Valid values: an integer from 1 to 23
+    # Default: not set.
+    offset =
+
+    # The topics that the aggregate values are added to.
+    [[topics]]
+        [[[REPLACE_ME]]]
+            # The name of the observation in the MQTT payload.
+            # This can be any name. For example: rainSumDay, outTempMinHour, etc
+            [[[[REPLACE_ME]]]]
+                # Turn aggregates on and off.
+                # Default is true.
+                enable = true
+
+                # The WeeWX observation to aggregate, rain, outTemp, etc,
+                observation = REPLACE_ME
+
+                # The type of aggregation to perform.
+                # See, https://www.weewx.com/docs/customizing.htm#aggregation_types
+                aggregation = REPLACE_ME
+
+                # The time period over which the aggregation should occur.
+                # Valid values: hour, day, week, month, year, yesterday, last24hours,
+                #               last7days, last31days, last366days
+                period = REPLACE_ME
+
+                # How often, in minutes, to recalculate the aggregate.
+                # Default depends on the period.
+                calculation_interval =
+"""
+
+class MQTTAggregateValuesConfiguration(user.weewx_common.ConfigValidator):  # pylint: disable=too-few-public-methods
+    """ Manage the MQTTAggregateValues configuration. """
+
+    root_section = 'MQTTAggregateValues'
+    deprecated_options = {}
+
+    def __init__(self):
+        self.config_spec = configobj.ConfigObj(CONFIG_SPEC_TEXT.splitlines())
 
 class TimeSpanProvider:
     ''' Manage the timespans. '''
@@ -191,6 +245,9 @@ class TimeSpanProvider:
 
 class MQTTAggregateValues(user.mqttpublish.MQTTPlugin):
     """ Calculate aggregate values. """
+
+    configuration = MQTTAggregateValuesConfiguration
+
     def __init__(self, logger_queue, _monitor_config, name, plugin_dict, _mqtt_dict, _topics, weewx_dict):
         super().__init__(logger_queue, name, plugin_dict)
 
