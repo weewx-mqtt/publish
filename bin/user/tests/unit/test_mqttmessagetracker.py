@@ -1022,5 +1022,98 @@ class TestMQTTMessageTracker(unittest.TestCase):
         self.assertEqual(plugin.get_callbacks(), [])
         self.assertIsNone(plugin.tracker)
 
+class TestMQTTMessageTrackerConfiguration(unittest.TestCase):
+    @staticmethod
+    def _validate(section):
+        """ Run the structural validator over an MQTTMessageTracker section. """
+        configuration = user.mqttmessagetracker.MQTTMessageTrackerConfiguration()
+        error_msgs = []
+        warn_msgs = []
+        configuration.validate('MQTTMessageTracker',
+                               "",
+                               section,
+                               section_configspec=configuration.config_spec['MQTTMessageTracker'],
+                               section_deprecated_options=user.mqttmessagetracker.MQTTMessageTrackerConfiguration.deprecated_options,
+                               error_msgs=error_msgs,
+                               warn_msgs=warn_msgs)
+        return error_msgs, warn_msgs
+
+    def test_the_plugin_configuration_is_its_validator(self):
+        self.assertIs(user.mqttmessagetracker.MQTTMessageTracker.configuration,
+                      user.mqttmessagetracker.MQTTMessageTrackerConfiguration)
+
+    def test_a_valid_configuration_has_no_messages(self):
+        error_msgs, warn_msgs = self._validate(configobj.ConfigObj({
+            'plugin': 'user.mqttmessagetracker.MQTTMessageTracker',
+            'enable': 'true',
+            'data_binding': 'message_tracker_binding',
+            'create_database': 'true',
+            'table': 'mqtt_message_tracker',
+            'confirmed_retention': '604800',
+            'error_retention': '0',
+            'prune_interval': '3600',
+            'queue_size': '10000',
+            'batch_size': '100',
+            'pending_ttl': '60',
+            'shutdown_timeout': '10',
+            'republish': {
+                'on_startup': 'true',
+                'on_reconnect': 'true',
+                'include_before_last_success': 'false',
+            },
+            'topics': {
+                'weather/outTemp_F': {
+                    'enable': 'true',
+                    'confirmed_retention': '86400',
+                    'error_retention': '0',
+                },
+            },
+        }))
+
+        self.assertEqual(error_msgs, [])
+        self.assertEqual(warn_msgs, [])
+
+    def test_the_optional_sections_and_options_may_be_omitted(self):
+        error_msgs, warn_msgs = self._validate(configobj.ConfigObj({
+            'data_binding': 'message_tracker_binding',
+            'topics': {'weather/outTemp_F': {}},
+        }))
+
+        self.assertEqual(error_msgs, [])
+        self.assertEqual(warn_msgs, [])
+
+    def test_unknown_top_level_option(self):
+        error_msgs, _ = self._validate(configobj.ConfigObj({'nosuchoption': '1'}))
+
+        self.assertEqual(error_msgs, ['Unknown option, MQTTMessageTracker-nosuchoption.'])
+
+    def test_unknown_republish_option(self):
+        error_msgs, _ = self._validate(configobj.ConfigObj({
+            'republish': {'bogus': '1'},
+        }))
+
+        self.assertEqual(error_msgs, ['Unknown option, MQTTMessageTracker-republish-bogus.'])
+
+    def test_unknown_topic_option(self):
+        error_msgs, _ = self._validate(configobj.ConfigObj({
+            'topics': {'weather/outTemp_F': {'bogus': '2'}},
+        }))
+
+        self.assertEqual(error_msgs, ['Unknown option, MQTTMessageTracker-topics-weather/outTemp_F-bogus.'])
+
+    def test_the_placeholder_topic_is_required(self):
+        error_msgs, _ = self._validate(configobj.ConfigObj({
+            'topics': {'REPLACE_ME': {}},
+        }))
+
+        self.assertEqual(error_msgs, ['A value is required for MQTTMessageTracker-topics-REPLACE_ME.'])
+
+    def test_data_binding_is_required(self):
+        error_msgs, _ = self._validate(configobj.ConfigObj({
+            'data_binding': 'REPLACE_ME',
+        }))
+
+        self.assertEqual(error_msgs, ['A value is required for MQTTMessageTracker-data_binding.'])
+
 if __name__ == '__main__':
     helpers.run_tests()

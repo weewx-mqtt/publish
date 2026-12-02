@@ -34,6 +34,7 @@ Default is `true`.
 ### table
 
 The name of the table to create and write to.
+It must start with a letter or an underscore and contain only letters, digits and underscores.
 Default is `mqtt_message_tracker`.
 
 ### confirmed_retention

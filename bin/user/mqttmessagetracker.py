@@ -22,6 +22,7 @@ from weeutil.weeutil import to_bool, to_int
 
 import user.mqttpublish
 import user.mqttcommon
+import user.weewx_common
 
 
 TABLE_NAME_PATTERN = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*$')
@@ -870,8 +871,107 @@ class _TrackerThread(threading.Thread):  # pylint: disable=too-many-instance-att
         self.logger_queue.put(user.mqttcommon.Logger.create_entry(self.log_name, log_type, None, msg_text))
 
 
+CONFIG_SPEC_TEXT = """ \
+[MQTTMessageTracker]
+    # The plugin to be used.
+    plugin = user.mqttmessagetracker.MQTTMessageTracker
+
+    # Whether the plugin is enabled or not.
+    # Valid values: true or false
+    # Default is true.
+    enable = true
+
+    # The WeeWX data binding that identifies the separate database to write to.
+    # Required.
+    data_binding = REPLACE_ME
+
+    # Whether to create the database if it does not exist.
+    # Valid values: true or false
+    # Default is true.
+    create_database = true
+
+    # The name of the table to create and write to.
+    # Default is mqtt_message_tracker.
+    table = mqtt_message_tracker
+
+    # How long, in seconds, to keep a confirmed message in topics that do not set their own.
+    # Set to 0 to keep them forever.
+    # Default is 604800 (7 days).
+    confirmed_retention = 604800
+
+    # How long, in seconds, to keep an unresolved message in topics that do not set their own.
+    # Set to 0 to keep them forever.
+    # Default is 0.
+    error_retention = 0
+
+    # How often, in seconds, to check for messages to delete.
+    # Set to 0 to disable automatic pruning.
+    # Default is 3600.
+    prune_interval = 3600
+
+    # The maximum number of publishes to hold before they are dropped.
+    # Default is 10000.
+    queue_size = 10000
+
+    # The maximum number of publishes written at a time.
+    # Default is 100.
+    batch_size = 100
+
+    # How long, in seconds, to keep a report that arrives before the publish it belongs to.
+    # Default is 60.
+    pending_ttl = 60
+
+    # How long, in seconds, to wait for the tracker to finish writing and stop.
+    # Default is 10.
+    shutdown_timeout = 10
+
+    # The automatic republishing options.
+    [[republish]]
+        # Republish after the first successful connection of the tracker.
+        # Default is false.
+        on_startup = false
+
+        # Republish after a reconnect.
+        # Default is false.
+        on_reconnect = false
+
+        # Republish every unconfirmed and failed message for the topic, including messages
+        # older than that topic's last confirmed publish.
+        # Default is false.
+        include_before_last_success = false
+
+    # The topics to track. Only the topics listed here are tracked.
+    [[topics]]
+        [[[REPLACE_ME]]]
+            # Whether to track this topic.
+            # Valid values: true or false
+            # Default is true.
+            enable = true
+
+            # How long, in seconds, to keep this topic's confirmed messages.
+            # Set to 0 to keep them forever.
+            # Default is the plugin-level confirmed_retention.
+            confirmed_retention =
+
+            # How long, in seconds, to keep this topic's unresolved messages.
+            # Set to 0 to keep them forever.
+            # Default is the plugin-level error_retention.
+            error_retention =
+"""
+
+class MQTTMessageTrackerConfiguration(user.weewx_common.ConfigValidator):  # pylint: disable=too-few-public-methods
+    """ Manage the MQTTMessageTracker configuration. """
+
+    root_section = 'MQTTMessageTracker'
+    deprecated_options = {}
+
+    def __init__(self):
+        self.config_spec = configobj.ConfigObj(CONFIG_SPEC_TEXT.splitlines())
+
 class MQTTMessageTracker(user.mqttpublish.MQTTPlugin):  # pylint: disable=too-many-instance-attributes
     """ Track published MQTT messages in the WeeWX database. """
+
+    configuration = MQTTMessageTrackerConfiguration
 
     def __init__(self, logger_queue, _monitor_config, name, plugin_dict, mqtt_dict, topics, weewx_dict):  # pylint: disable=R0913,R0917
         super().__init__(logger_queue, name, plugin_dict)
