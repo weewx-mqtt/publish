@@ -51,3 +51,10 @@ Default is `offline`.
 
 The Home Assistant discovery topic prefix.
 Default is `homeassistant`.
+
+### Deprecated options
+
+`component_data` used to be set in the `[MQTTConfigHA]` section, where it applied to every device.
+It is still honoured there as the default for every device, but configure it in the device's
+`[[[[component_data]]]]` section instead.
+The configure mode reports a deprecation warning when it is used at the plugin level.

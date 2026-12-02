@@ -51,6 +51,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   covering `offset` and `[[topics]][[[topic-name]]][[[[observation-name]]]]`.
 - The `MQTTMessageTracker` plugin now exposes a `MQTTMessageTrackerConfiguration` validator,
   covering its top-level options, `[[republish]]` and `[[topics]][[[topic-name]]]`.
+- The `MQTTConfigHA` plugin now exposes a `MQTTConfigHAConfiguration` validator. The plugin-level
+  options and `[[devices]][[[device-id]]]` are checked, a device's `[[[[device]]]]` and
+  `[[[[origin]]]]` stay free-form, and `[[[[component_data]]]]` and `[[[[topics]]]]` are checked
+  with the plugin's own hooks.
 - The `MQTTArchiveValues` plugin now supports `ignore_fields` and `add_fields` in the topic section
   (`[[topics]][[[topic-name]]]`), so each topic can tune which archive fields it carries; the
   plugin-level options are deprecated but still honoured as the default for every topic.

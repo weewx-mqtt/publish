@@ -237,9 +237,21 @@ MQTTPUBLISH_CONFIG = """
     # Default is homeassistant/status
     birth_topic = homeassistant/status
 
+    # The Home Assistant birth payload.
+    # Default is online.
+    birth_payload = online
+
     # The Home Assistant lwt topic.
     # Default is homeassistant/status.
     lwt_topic = homeassistant/status
+
+    # The Home Assistant lwt payload.
+    # Default is offline.
+    lwt_payload = offline
+
+    # The Home Assistant discovery topic prefix.
+    # Default is homeassistant.
+    discovery_topic_prefix = homeassistant
 
     [[devices]]
         # The object_id of the device.
