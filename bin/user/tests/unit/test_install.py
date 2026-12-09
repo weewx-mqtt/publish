@@ -14,6 +14,8 @@ import configobj
 
 import helpers
 
+import user.mqttpublish
+
 INSTALL_PATH = os.path.abspath(
     os.path.join(os.path.dirname(__file__), '..', '..', '..', '..', 'install.py'))
 
@@ -56,6 +58,9 @@ class TestInstallConfig(unittest.TestCase):
         self.assertEqual(topics.sections, ['REPLACE_ME'])
         self.assertEqual(topics['REPLACE_ME']['enable'], 'false')
         self.assertNotIn('retention', topics['REPLACE_ME'])
+
+    def test_the_version_matches_the_module(self):
+        self.assertEqual(self.install.VERSION, user.mqttpublish.VERSION)
 
     def test_files(self):
         files = self.install.MQTTPublishInstaller()['files'][0][1]

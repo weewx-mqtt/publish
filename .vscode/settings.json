@@ -9,6 +9,7 @@
         "../weewx/src",
         "bin"
     ],
+    "python-envs.defaultEnvManager": "ms-python.python:pyenv",
     
 
     //"python.linting.flake8CategorySeverity.F": "Error",

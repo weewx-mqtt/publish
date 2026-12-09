@@ -124,6 +124,48 @@ class Test_MQTTArchiveValues(unittest.TestCase):
         self.assertNotIn('outTemp', record)
         self.assertIn('outHumidity', record)
 
+    def test_update_record_topic_ignore_fields(self):
+        topic = helpers.random_string()
+        plugin, _ = self._make_plugin({'topics': {topic: {'ignore_fields': 'outTemp'}}})
+        self._seed_archive(plugin, {'usUnits': weewx.METRIC, 'outTemp': 100, 'outHumidity': 50})
+
+        record = {'usUnits': weewx.METRIC}
+        plugin.update_record(None, topic, record, weewx.US, None, None)
+
+        self.assertNotIn('outTemp', record)
+        self.assertIn('outHumidity', record)
+
+    def test_update_record_topic_add_fields(self):
+        topic = helpers.random_string()
+        plugin, _ = self._make_plugin({'topics': {topic: {'add_fields': 'outHumidity'}}})
+        self._seed_archive(plugin, {'usUnits': weewx.METRIC, 'outTemp': 100, 'outHumidity': 50})
+
+        record = {'usUnits': weewx.METRIC}
+        plugin.update_record(None, topic, record, weewx.US, None, None)
+
+        self.assertNotIn('outTemp', record)
+        self.assertIn('outHumidity', record)
+
+    def test_update_record_topic_overrides_plugin_level(self):
+        topic = helpers.random_string()
+        plugin, _ = self._make_plugin({'topics': {topic: {'ignore_fields': 'outHumidity'}},
+                                       'ignore_fields': ['outTemp']})
+        self._seed_archive(plugin, {'usUnits': weewx.METRIC, 'outTemp': 100, 'outHumidity': 50})
+
+        record = {'usUnits': weewx.METRIC}
+        plugin.update_record(None, topic, record, weewx.US, None, None)
+
+        self.assertIn('outTemp', record)
+        self.assertNotIn('outHumidity', record)
+
+    def test_plugin_level_options_are_deprecated(self):
+        topic = helpers.random_string()
+        _plugin, logger_queue = self._make_plugin({'topics': {topic: {}}, 'ignore_fields': ['outTemp']})
+
+        messages = [call[0][0]['msg_text'] for call in logger_queue.put.call_args_list]
+        self.assertIn("Plugin level 'ignore_fields' and 'add_fields' are deprecated, "
+                      "configure them in the topic's section.", messages)
+
     def test_update_record_none_value(self):
         topic = helpers.random_string()
         plugin, _ = self._make_plugin({'topics': {topic: {}}})
@@ -152,6 +194,70 @@ class Test_MQTTArchiveValues(unittest.TestCase):
         plugin.update_record(None, topic, record, weewx.US, None, None)
 
         self.assertEqual(record, {'usUnits': weewx.METRIC})
+
+class TestMQTTArchiveValuesConfiguration(unittest.TestCase):
+    @staticmethod
+    def _validate(section):
+        """ Run the structural validator over an MQTTArchiveValues section. """
+        configuration = user.mqttarchivevalues.MQTTArchiveValuesConfiguration()
+        error_msgs = []
+        warn_msgs = []
+        configuration.validate('MQTTArchiveValues',
+                               "",
+                               section,
+                               section_configspec=configuration.config_spec['MQTTArchiveValues'],
+                               section_deprecated_options=user.mqttarchivevalues.MQTTArchiveValuesConfiguration.deprecated_options,
+                               error_msgs=error_msgs,
+                               warn_msgs=warn_msgs)
+        return error_msgs, warn_msgs
+
+    def test_the_plugin_configuration_is_its_validator(self):
+        self.assertIs(user.mqttarchivevalues.MQTTArchiveValues.configuration,
+                      user.mqttarchivevalues.MQTTArchiveValuesConfiguration)
+
+    def test_a_valid_configuration_has_no_messages(self):
+        error_msgs, warn_msgs = self._validate(configobj.ConfigObj({
+            'plugin': 'user.mqttarchivevalues.MQTTArchiveValues',
+            'enable': 'true',
+            'topics': {
+                'weather': {
+                    'ignore_fields': 'outTemp',
+                    'add_fields': 'outHumidity',
+                },
+            },
+        }))
+
+        self.assertEqual(error_msgs, [])
+        self.assertEqual(warn_msgs, [])
+
+    def test_unknown_top_level_option(self):
+        error_msgs, _ = self._validate(configobj.ConfigObj({'nosuchoption': '1'}))
+
+        self.assertEqual(error_msgs, ['Unknown option, MQTTArchiveValues-nosuchoption.'])
+
+    def test_unknown_topic_option(self):
+        error_msgs, _ = self._validate(configobj.ConfigObj({
+            'topics': {'weather': {'bogus': '2'}},
+        }))
+
+        self.assertEqual(error_msgs, ['Unknown option, MQTTArchiveValues-topics-weather-bogus.'])
+
+    def test_the_placeholder_topic_is_required(self):
+        error_msgs, _ = self._validate(configobj.ConfigObj({
+            'topics': {'REPLACE_ME': {}},
+        }))
+
+        self.assertEqual(error_msgs, ['A value is required for MQTTArchiveValues-topics-REPLACE_ME.'])
+
+    def test_a_plugin_level_option_is_a_deprecation_warning(self):
+        error_msgs, warn_msgs = self._validate(configobj.ConfigObj({
+            'ignore_fields': 'outTemp',
+            'add_fields': 'outHumidity',
+        }))
+
+        self.assertEqual(error_msgs, [])
+        self.assertEqual(warn_msgs, ["'ignore_fields' is deprecated, configure it in the topic's section.",
+                                     "'add_fields' is deprecated, configure it in the topic's section."])
 
 if __name__ == '__main__':
     helpers.run_tests()

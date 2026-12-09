@@ -69,6 +69,20 @@ Additional information on configuration MQTTPublish can be found in [help docume
 
 **Note**, if you have a [StdRESTful][[MQTT]] section, you have probably installed this [MQTT publishing extension](https://github.com/matthewwall/weewx-mqtt).
 
+## Configure MQTTPublish
+
+The `mqttpublish` command can run in configure mode, providing functions to make it easier to
+configure MQTTPublish, and validate the configuration without having to update a running WeeWX
+instance.
+
+```shell
+python3 $USER_ROOT/mqttpublish.py configure --create-example mqttpublish.template.conf
+python3 $USER_ROOT/mqttpublish.py configure --validate --config mqttpublish.template.conf
+```
+
+Additional information on running MQTTPublish in configuration mode can be found at this
+[page](https://weewx-mqtt.github.io/publish/configurator-mode/).
+
 ## Updating
 
 ---

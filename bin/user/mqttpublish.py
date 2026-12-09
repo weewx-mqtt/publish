@@ -9,7 +9,9 @@ Publish to MQTT on loop or archive creation.
 
 import queue as Queue
 
+import argparse
 import copy
+import datetime
 import json
 import logging
 import multiprocessing
@@ -52,11 +54,11 @@ if getattr(mqttcommon, 'MQTTCOMMON_API', (0, 0)) < (1, 3):
 
 # All the weewx-mqtt extensions ship their own copy of the shared configuration-validation core.
 # Fail loudly when the loaded copy is older than this extension needs, instead of with a mysterious error later.
-if getattr(weewx_common, 'WEEWX_COMMON_API', (0, 0)) < (1, 0):
+if getattr(weewx_common, 'WEEWX_COMMON_API', (0, 0)) < (1, 2):
     raise ImportError("user.weewx_common is too old. An older weewx-mqtt extension likely overwrote it during"
                       " install; reinstall or upgrade all the weewx-mqtt extensions.")
 
-VERSION = "2.0.0-rc02a"
+VERSION = "2.0.0-rc03a"
 
 # How long the feeder waits for the worker to stop, and then after each signal it sends, in seconds.
 PROCESSOR_SHUTDOWN_TIMEOUT = 5
@@ -427,6 +429,12 @@ def mqtt_connection_options(service_dict, default_clientid=None):
 
 class MQTTPlugin():  # pylint: disable=too-few-public-methods
     """ Common plugin initialization. """
+
+    # The optional ConfigValidator for this plugin's section. The configurator runs it when it is
+    # set and falls back to a presence-only check when it is None, so third-party plugins need
+    # nothing extra.
+    configuration = None
+
     def __init__(self, logger_queue, name, plugin_dict):
         self.logger_queue = logger_queue
         self.plugin_dict = weeutil.config.deep_copy(plugin_dict)
@@ -1958,63 +1966,203 @@ class PublishWeeWXProcess(threading.Thread):
         if self.processor.is_alive():
             log_direct(self.name, 'ERROR', "Unable to kill the queue processor.")
 
-if __name__ == "__main__":
-    import argparse
+def _default_config():
+    """ A fresh example configuration, generated from the spec. """
+    config_spec = configobj.ConfigObj(CONFIG_SPEC_TEXT.splitlines())
+    config_spec.initial_comment = [
+        '#',
+        '# This is an example configuration for MQTTPublish',
+        f'# It was created on {datetime.date.today()} at {datetime.datetime.now().strftime("%H:%M:%S")} with MQTTPublish version {VERSION}',
+        '#',
+        '',
+        '# For additional information see, https://weewx-mqtt.github.io/publish/common-options',
+    ]
+    return config_spec
 
-    def main():  # pragma: no cover  # noqa: CCR001
-        """ Run it. """
-        parser = argparse.ArgumentParser()
-        parser.add_argument('--version', action='version', version=f'%(prog)s {VERSION}')
 
-        parser.add_argument("--messages", required=True, type=str, dest="message_file",
-                            help="The file with the test messages")
+class Configurator(weewx_common.Configurator):
+    """ Configure the MQTTPublish service. """
 
-        parser.add_argument("--max-loops", type=int, default=5,
-                            help="The maximum number of 'wait loops' for the thread processing to terminate.")
+    description = '''
+Run MQTTPublish in configure mode.
+Configure mode provides utilities that make MQTTPublish easier to configure.
+See https://weewx-mqtt.github.io/publish/configurator-mode/ for more information.
+'''
 
-        parser.add_argument("config_file")
+    @classmethod
+    def add_parsers(cls, parser, subcommand='configure'):  # pylint: disable=arguments-differ
+        command_parser = parser.add_parser(subcommand,
+                                           description=cls.description,
+                                           formatter_class=argparse.RawDescriptionHelpFormatter)
+        command_parser.add_argument('--create-example', help="Create an example MQTTPublish configuration.")
+        cls.add_common_options(command_parser, conf_option='--config', conf_required=False, enable_option=True)
+        return command_parser
 
-        options = parser.parse_args()
+    def __init__(self, parser, options, **kwargs):
+        if self._needs_config(options) and not getattr(options, 'conf', None):
+            parser.error("'--config' is required for this action.")
+        configuration = MQTTPublishConfiguration()
+        kwargs['section'] = MQTTPublishConfiguration.root_section
+        kwargs['config_spec'] = configuration.config_spec
+        kwargs['default_config'] = _default_config()
+        kwargs['validate_section'] = self._validate_section
+        super().__init__(parser, options, **kwargs)
 
-        config_path = os.path.abspath(options.config_file)
-        config = configobj.ConfigObj(config_path, file_error=True)
+    @staticmethod
+    def _needs_config(options):
+        """ The actions that edit or validate the stanza need the input file. """
+        return not (getattr(options, 'create_example', None) or getattr(options, 'print_configspec', None))
 
-        min_config_dict = {
-            'Station': {
-                'altitude': [0, 'foot'],
-                'latitude': 0,
-                'station_type': 'Simulator',
-                'longitude': 0
-            },
-            'Simulator': {
-                'driver': 'weewx.drivers.simulator',
-            },
-            'Engine': {
-                'Services': {}
-            }
+    def _validate_section(self, section, config, *, error_msgs, warn_msgs):
+        """ Validate the MQTTPublish section and the plugins it lists. """
+        configuration = MQTTPublishConfiguration()
+        configuration.validate(section,
+                               "",
+                               config,
+                               section_configspec=configuration.config_spec[MQTTPublishConfiguration.root_section],
+                               section_deprecated_options=MQTTPublishConfiguration.deprecated_options,
+                               error_msgs=error_msgs,
+                               warn_msgs=warn_msgs)
+
+        # A --top-level input is only the stanza, so the plugin sections are not available.
+        # The hook is handed the stanza body; the full file the configurator loaded carries the
+        # top-level plugin sections.
+        if not getattr(self.options, 'top_level', False):
+            self._validate_plugins(self.config_dict, error_msgs, warn_msgs)
+
+    @staticmethod
+    def _validate_plugins(config, error_msgs, warn_msgs):
+        """ Validate each plugin named by the MQTTPublish section. """
+        plugins = config[MQTTPublishConfiguration.root_section].get('plugins', [])
+        if isinstance(plugins, dict):
+            error_msgs.append("'[[plugins]]' is deprecated, "
+                              "see https://weewx-mqtt.github.io/publish/plugins/.")
+            return
+
+        for plugin in to_list(plugins):
+            Configurator._validate_plugin(config, plugin, error_msgs, warn_msgs)
+
+    @staticmethod
+    def _validate_plugin(config, plugin, error_msgs, warn_msgs):
+        """ Validate one plugin's section, using its validator when it has one. """
+        if plugin not in config:
+            error_msgs.append(f"{plugin} is missing its configuration section.")
+            return
+
+        plugin_section = config[plugin]
+        # The runtime honors the deprecated 'module' form first; resolve the name the same way.
+        if plugin_section.get('module'):
+            plugin_name = f"{plugin_section['module']}.{plugin}"
+        elif plugin_section.get('plugin'):
+            plugin_name = plugin_section['plugin']
+        else:
+            error_msgs.append(f"{plugin} is missing the 'plugin' or 'module' option.")
+            return
+
+        try:
+            plugin_class = weeutil.weeutil.get_object(plugin_name)
+        except (AttributeError, ImportError, ValueError) as exception:
+            error_msgs.append(f"Unable to load the plugin '{plugin_name}': {exception}.")
+            return
+
+        # A third-party plugin without a validator is only checked for the presence of its section.
+        configuration = getattr(plugin_class, 'configuration', None)
+        if configuration is None:
+            return
+
+        configuration = configuration()
+        configuration.validate(plugin,
+                               "",
+                               plugin_section,
+                               section_configspec=configuration.config_spec[configuration.root_section],
+                               section_deprecated_options=configuration.deprecated_options,
+                               error_msgs=error_msgs,
+                               warn_msgs=warn_msgs)
+
+
+def _add_simulate_parser(subparsers):
+    """ The simulate command, the standalone loop-packet injector. """
+    parser = subparsers.add_parser(
+        'simulate',
+        description="Send test loop packets through MQTTPublish without a live WeeWX.")
+    parser.add_argument('--messages', required=True, dest='message_file',
+                        help="The file with the test messages.")
+    parser.add_argument('--max-loops', type=int, default=5,
+                        help="The maximum number of 'wait loops' for the thread processing to terminate.")
+    parser.add_argument('config_file')
+    return parser
+
+
+def build_parser():
+    """ The command line parser. """
+    parser = argparse.ArgumentParser(prog='mqttpublish',
+                                     description="Operate the MQTTPublish service.")
+    parser.add_argument('--version', action='version', version=f'%(prog)s {VERSION}')
+
+    subparsers = parser.add_subparsers(dest='command', required=True, title='commands')
+    Configurator.add_parsers(subparsers)
+    _add_simulate_parser(subparsers)
+    return parser
+
+
+def _run_simulate(options):
+    """ Dispatch loop packets from a file through a standalone service. """
+    config_path = os.path.abspath(options.config_file)
+    config = configobj.ConfigObj(config_path, file_error=True)
+
+    min_config_dict = {
+        'Station': {
+            'altitude': [0, 'foot'],
+            'latitude': 0,
+            'station_type': 'Simulator',
+            'longitude': 0
+        },
+        'Simulator': {
+            'driver': 'weewx.drivers.simulator',
+        },
+        'Engine': {
+            'Services': {}
         }
-        engine = weewx.engine.StdEngine(min_config_dict)
+    }
+    engine = weewx.engine.StdEngine(min_config_dict)
 
-        setup_logging(True, config)
-        mqtt_publish = MQTTPublish(engine, config)
+    setup_logging(True, config)
+    mqtt_publish = MQTTPublish(engine, config)
 
-        with open(options.message_file, encoding='UTF-8') as file_object:
-            packets = json.load(file_object)
+    with open(options.message_file, encoding='UTF-8') as file_object:
+        packets = json.load(file_object)
 
-        for packet in packets:
-            for key in packet.keys():
-                obs = packet[key]
-                if isinstance(obs, str) and obs.lower() == 'none':
-                    packet[key] = None
-            new_loop_packet_event = weewx.Event(weewx.NEW_LOOP_PACKET, packet=packet)
-            engine.dispatchEvent(new_loop_packet_event)
+    for packet in packets:
+        for key in packet.keys():
+            obs = packet[key]
+            if isinstance(obs, str) and obs.lower() == 'none':
+                packet[key] = None
+        new_loop_packet_event = weewx.Event(weewx.NEW_LOOP_PACKET, packet=packet)
+        engine.dispatchEvent(new_loop_packet_event)
 
-        loop_count = 0
-        while loop_count < options.max_loops:
-            print("sleeping")
-            time.sleep(1)
-            loop_count += 1
+    loop_count = 0
+    while loop_count < options.max_loops:
+        print("sleeping")
+        time.sleep(1)
+        loop_count += 1
 
-        mqtt_publish.shutDown()
+    mqtt_publish.shutDown()
+    return 0
 
-    main()
+
+def run(options, out=None, err=None):
+    """ Run a command, returning the exit code. """
+    out = sys.stdout if out is None else out
+    err = sys.stderr if err is None else err
+    if options.command == 'configure':
+        return Configurator(build_parser(), options).run(out=out, err=err)
+    return _run_simulate(options)
+
+
+def main(argv=None):
+    """ The command line entry point. """
+    return run(build_parser().parse_args(argv))
+
+
+if __name__ == '__main__':
+    sys.exit(main())

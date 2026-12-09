@@ -235,5 +235,106 @@ class Test_MQTTAggregateValues(unittest.TestCase):
             self.assertEqual(first_record['obs'], 42)
             self.assertEqual(second_record['obs'], 42)
 
+class TestMQTTAggregateValuesConfiguration(unittest.TestCase):
+    @staticmethod
+    def _validate(section):
+        """ Run the structural validator over an MQTTAggregateValues section. """
+        configuration = user.mqttaggregatevalues.MQTTAggregateValuesConfiguration()
+        error_msgs = []
+        warn_msgs = []
+        configuration.validate('MQTTAggregateValues',
+                               "",
+                               section,
+                               section_configspec=configuration.config_spec['MQTTAggregateValues'],
+                               section_deprecated_options=user.mqttaggregatevalues.MQTTAggregateValuesConfiguration.deprecated_options,
+                               error_msgs=error_msgs,
+                               warn_msgs=warn_msgs)
+        return error_msgs, warn_msgs
+
+    def test_the_plugin_configuration_is_its_validator(self):
+        self.assertIs(user.mqttaggregatevalues.MQTTAggregateValues.configuration,
+                      user.mqttaggregatevalues.MQTTAggregateValuesConfiguration)
+
+    def test_a_valid_configuration_has_no_messages(self):
+        error_msgs, warn_msgs = self._validate(configobj.ConfigObj({
+            'plugin': 'user.mqttaggregatevalues.MQTTAggregateValues',
+            'enable': 'true',
+            'offset': '8',
+            'topics': {
+                'weather': {
+                    'rainSumDay': {
+                        'enable': 'true',
+                        'observation': 'rain',
+                        'aggregation': 'sum',
+                        'period': 'day',
+                        'calculation_interval': '5',
+                    },
+                },
+            },
+        }))
+
+        self.assertEqual(error_msgs, [])
+        self.assertEqual(warn_msgs, [])
+
+    def test_the_optional_options_may_be_omitted(self):
+        error_msgs, warn_msgs = self._validate(configobj.ConfigObj({
+            'plugin': 'user.mqttaggregatevalues.MQTTAggregateValues',
+            'topics': {
+                'weather': {
+                    'rainSumDay': {
+                        'observation': 'rain',
+                        'aggregation': 'sum',
+                        'period': 'day',
+                    },
+                },
+            },
+        }))
+
+        self.assertEqual(error_msgs, [])
+        self.assertEqual(warn_msgs, [])
+
+    def test_unknown_top_level_option(self):
+        error_msgs, _ = self._validate(configobj.ConfigObj({'nosuchoption': '1'}))
+
+        self.assertEqual(error_msgs, ['Unknown option, MQTTAggregateValues-nosuchoption.'])
+
+    def test_unknown_topic_option(self):
+        error_msgs, _ = self._validate(configobj.ConfigObj({
+            'topics': {'weather': {'bogus': '2'}},
+        }))
+
+        self.assertEqual(error_msgs, ['Unknown option, MQTTAggregateValues-topics-weather-bogus.'])
+
+    def test_unknown_observation_option(self):
+        error_msgs, _ = self._validate(configobj.ConfigObj({
+            'topics': {'weather': {'rainSumDay': {'bogus': '2'}}},
+        }))
+
+        self.assertEqual(error_msgs,
+                         ['Unknown option, MQTTAggregateValues-topics-weather-rainSumDay-bogus.'])
+
+    def test_the_placeholder_topic_is_required(self):
+        error_msgs, _ = self._validate(configobj.ConfigObj({
+            'topics': {'REPLACE_ME': {}},
+        }))
+
+        self.assertEqual(error_msgs, ['A value is required for MQTTAggregateValues-topics-REPLACE_ME.'])
+
+    def test_the_placeholder_observation_name_is_required(self):
+        error_msgs, _ = self._validate(configobj.ConfigObj({
+            'topics': {'weather': {'REPLACE_ME': {}}},
+        }))
+
+        self.assertEqual(error_msgs,
+                         ['A value is required for MQTTAggregateValues-topics-weather-REPLACE_ME.'])
+
+    def test_a_required_observation_option(self):
+        error_msgs, _ = self._validate(configobj.ConfigObj({
+            'topics': {'weather': {'rainSumDay': {'observation': 'REPLACE_ME'}}},
+        }))
+
+        self.assertEqual(error_msgs,
+                         ['A value is required for MQTTAggregateValues-topics-weather-rainSumDay-observation.'])
+
 if __name__ == '__main__':
     helpers.run_tests()

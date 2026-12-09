@@ -18,6 +18,7 @@ from weeutil.weeutil import to_bool, to_int, to_list
 
 import user.mqttcommon
 import user.mqttpublish
+import user.weewx_common
 
 # hDevice class and unit of measure: https://developers.home-assistant.io/docs/core/entity/sensor/#available-device-classes
 DEFAULT_COMPONENT_DATA = """
@@ -360,8 +361,127 @@ DEFAULT_UNITS = """
         watt_per_meter_squared = W/m²
 """
 
+CONFIG_SPEC_TEXT = """ \
+[MQTTConfigHA]
+    # The plugin to be used.
+    plugin = user.mqttconfigha.MQTTConfigHA
+
+    # Whether the plugin is enabled or not.
+    # Valid values: true or false
+    # Default is true.
+    enable = true
+
+    # The MQTT qos when subscribing to the birth and lwt topics.
+    # Valid values: 0, 1, 2
+    # Default is 0.
+    qos = 0
+
+    # The Home Assistant birth topic.
+    # Default is homeassistant/status.
+    birth_topic = homeassistant/status
+
+    # The Home Assistant birth payload.
+    # Default is online.
+    birth_payload = online
+
+    # The Home Assistant lwt topic.
+    # Default is homeassistant/status.
+    lwt_topic = homeassistant/status
+
+    # The Home Assistant lwt payload.
+    # Default is offline.
+    lwt_payload = offline
+
+    # The Home Assistant discovery topic prefix.
+    # Default is homeassistant.
+    discovery_topic_prefix = homeassistant
+
+    # The Home Assistant devices.
+    [[devices]]
+        [[[REPLACE_ME]]]
+            # Whether the device is enabled or not.
+            # Valid values: true or false
+            # Default is true.
+            enable = true
+
+            # The MQTT qos when publishing the device discovery message.
+            # Valid values: 0, 1, 2
+            # Default is 0.
+            qos = 0
+
+            # The retain value when publishing the device discovery message.
+            # Valid values: true or false
+            # Default is false.
+            retain = false
+
+            # A comma separated list of WeeWX fields that are not configured in Home Assistant.
+            ignore_fields =
+
+            # [[[[device]]]] and [[[[origin]]]] map directly to the Home Assistant payloads.
+            # [[[[component_data]]]] holds the per-component overrides and their defaults.
+            # [[[[topics]]]] names the MQTTPublish topics the device publishes to.
+"""
+
+class MQTTConfigHAConfiguration(user.weewx_common.ConfigValidator):  # pylint: disable=too-few-public-methods
+    """ Manage the MQTTConfigHA configuration. """
+
+    root_section = 'MQTTConfigHA'
+    deprecated_options = {
+        'component_data': {
+            'deprecated_severity': 'WARN',
+            'deprecated_msg': "'component_data' is deprecated, configure it in each device's section.",
+        },
+    }
+
+    def __init__(self):
+        self.config_spec = configobj.ConfigObj(CONFIG_SPEC_TEXT.splitlines())
+        self.device_configspec = self.config_spec['MQTTConfigHA']['devices']['REPLACE_ME']
+
+    def _validate_unknown_subsection(self, parent, hierarchy, section, subsection, *,
+                                     section_configspec, section_deprecated_options,
+                                     error_msgs, warn_msgs):
+        # pylint: disable=too-many-arguments
+        # A device's subsections are the free-form Home Assistant objects; the stock
+        # template walk stops at the device, so they are routed here.
+        if section_configspec is self.device_configspec:
+            if subsection in ('device', 'origin'):
+                return
+            if subsection == 'component_data':
+                self._validate_component_data(hierarchy, section[subsection], error_msgs)
+                return
+            if subsection == 'topics':
+                self._validate_device_topics(hierarchy, section[subsection], error_msgs)
+                return
+
+        super()._validate_unknown_subsection(parent, hierarchy, section, subsection,
+                                             section_configspec=section_configspec,
+                                             section_deprecated_options=section_deprecated_options,
+                                             error_msgs=error_msgs,
+                                             warn_msgs=warn_msgs)
+
+    @staticmethod
+    def _validate_component_data(hierarchy, component_data, error_msgs):
+        """ The component ids and their defaults are free-form; only scalar options are rejected. """
+        for key in component_data:
+            if key not in component_data.sections:
+                error_msgs.append(f"Unknown option, {hierarchy}component_data-{key}.")
+
+    @staticmethod
+    def _validate_device_topics(hierarchy, topics, error_msgs):
+        """ A topic's section carries no options; the topic name is the whole configuration. """
+        for topic in topics:
+            if topic not in topics.sections:
+                error_msgs.append(f"Unknown option, {hierarchy}topics-{topic}.")
+                continue
+            for option in topics[topic]:
+                if option not in topics[topic].sections:
+                    error_msgs.append(f"Unknown option, {hierarchy}topics-{topic}-{option}.")
+
 class MQTTConfigHA(user.mqttpublish.MQTTPlugin):  # pylint: disable=too-many-instance-attributes
     """ Publish Home Assistant MQTT device configuration data. """
+
+    configuration = MQTTConfigHAConfiguration
+
     def __init__(self, logger_queue, _monitor_config, name, plugin_dict, mqtt_dict, topics, weewx_dict):  # pylint: disable=R0913
         # pylint: disable=R0917
         self.weewx_defaults = weewx_dict.get('defaults', {})

@@ -15,7 +15,7 @@ import configobj
 
 from weecfg.extension import ExtensionInstaller
 
-VERSION = "2.0.0-rc02a"
+VERSION = "2.0.0-rc03a"
 
 MQTTPUBLISH_CONFIG = """
 
@@ -237,9 +237,21 @@ MQTTPUBLISH_CONFIG = """
     # Default is homeassistant/status
     birth_topic = homeassistant/status
 
+    # The Home Assistant birth payload.
+    # Default is online.
+    birth_payload = online
+
     # The Home Assistant lwt topic.
     # Default is homeassistant/status.
     lwt_topic = homeassistant/status
+
+    # The Home Assistant lwt payload.
+    # Default is offline.
+    lwt_payload = offline
+
+    # The Home Assistant discovery topic prefix.
+    # Default is homeassistant.
+    discovery_topic_prefix = homeassistant
 
     [[devices]]
         # The object_id of the device.
@@ -324,6 +336,10 @@ MQTTPUBLISH_CONFIG = """
                 # The time period over which the aggregation shoulf occurr.
                 # Valid values: hour, day, week, month, year, yesterday, last24hours, last7days, last31days, last366days
                 period =
+
+                # How often, in minutes, to recalculate the aggregate.
+                # Default depends on the period.
+                calculation_interval =
 
 [MQTTArchiveValues]
     # --------------------------------------------------------------------------------

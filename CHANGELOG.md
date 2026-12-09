@@ -31,11 +31,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Enhancements
 
+- Added configure mode to the `mqttpublish` command, using the shared `user.weewx_common` configurator
+  (API 1.2): `--create-example`, `--print-configspec`, `--validate`, `--export`, `--add-from`,
+  `--update-from`, `--replace-with`, `--remove`, `--output`, `--no-backup`, `--top-level`, and
+  `--enable` for the `[MQTTPublish]` section, plus a `simulate` command for test loop packets.
+- The configure mode validates each plugin named by the `[MQTTPublish]` `plugins` option: a missing
+  plugin section, a missing or unresolvable plugin path, and the deprecated `[[plugins]]` mapping are
+  errors, and the validator of a plugin that provides one runs as well. Plugins without a validator
+  are presence-only.
 - Validate the MQTTPublish configuration at startup with the shared `user.weewx_common` validator
-  (API 1.0). Unknown options and deprecated options are reported before anything is configured from
+  (API 1.2). Unknown options and deprecated options are reported before anything is configured from
   them, and `[[topics]][[[topic-name]]]` and `[[[[fields]]]][[[[[field-name]]]]]` are checked against
   the option reference. `stop_on_validation_errors` controls whether the errors stop WeeWX from
   starting or are only logged (the default).
+- The `MQTTArchiveValues` plugin now exposes a `MQTTArchiveValuesConfiguration` validator, wired in
+  via `MQTTPlugin.configuration`, for the upcoming shared configurator to run against each configured
+  plugin section.
+- The `MQTTAggregateValues` plugin now exposes a `MQTTAggregateValuesConfiguration` validator,
+  covering `offset` and `[[topics]][[[topic-name]]][[[[observation-name]]]]`.
+- The `MQTTMessageTracker` plugin now exposes a `MQTTMessageTrackerConfiguration` validator,
+  covering its top-level options, `[[republish]]` and `[[topics]][[[topic-name]]]`.
+- The `MQTTConfigHA` plugin now exposes a `MQTTConfigHAConfiguration` validator. The plugin-level
+  options and `[[devices]][[[device-id]]]` are checked, a device's `[[[[device]]]]` and
+  `[[[[origin]]]]` stay free-form, and `[[[[component_data]]]]` and `[[[[topics]]]]` are checked
+  with the plugin's own hooks.
+- The `MQTTArchiveValues` plugin now supports `ignore_fields` and `add_fields` in the topic section
+  (`[[topics]][[[topic-name]]]`), so each topic can tune which archive fields it carries; the
+  plugin-level options are deprecated but still honoured as the default for every topic.
 - Direct logging and the bounded in-flight drain now come from the shared `user.mqttcommon` (API 1.3).
 - Added a wait_for_inflight option, so shutdown can wait for paho to confirm in-flight messages.
 - Improved shutdown logic flow, with timeouts when stopping threads/processes.
