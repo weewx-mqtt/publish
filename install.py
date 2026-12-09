@@ -15,7 +15,7 @@ import configobj
 
 from weecfg.extension import ExtensionInstaller
 
-VERSION = "2.0.0-rc02a"
+VERSION = "2.0.0-rc02b"
 
 MQTTPUBLISH_CONFIG = """
 
