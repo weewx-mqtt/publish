@@ -58,7 +58,7 @@ if getattr(weewx_common, 'WEEWX_COMMON_API', (0, 0)) < (1, 2):
     raise ImportError("user.weewx_common is too old. An older weewx-mqtt extension likely overwrote it during"
                       " install; reinstall or upgrade all the weewx-mqtt extensions.")
 
-VERSION = "2.0.0-rc02b"
+VERSION = "2.0.0-rc03a"
 
 # How long the feeder waits for the worker to stop, and then after each signal it sends, in seconds.
 PROCESSOR_SHUTDOWN_TIMEOUT = 5
