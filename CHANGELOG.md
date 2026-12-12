@@ -28,6 +28,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     such as one built against OpenSSL 4. An unavailable 'tls_version' is now reported as invalid
     instead of raising a KeyError.
   - MQTTConfigHA now ensures published values use WeeWX units.
+  - A plugin section without a 'plugin' or 'module' option is logged as an error and skipped
+    instead of raising a KeyError that stopped the publishing worker.
 
 ### Enhancements
 

@@ -982,6 +982,60 @@ class TestQueueProcessorSignalHandlers(unittest.TestCase):
         mock_signal.assert_not_called()
 
 
+class TestCreatePlugins(unittest.TestCase):
+    @staticmethod
+    def _create(plugins):
+        mock_logger_queue = mock.Mock()
+        SUT = create_processor(mock_logger_queue, None, plugins=plugins)
+        with mock.patch.object(user.mqttpublish, 'PluginManager') as mock_plugin_manager:
+            SUT.create_plugins()
+        return mock_plugin_manager, mock_logger_queue
+
+    def test_module_option_is_resolved(self):
+        plugins = {'MyPlugin': {'module': 'user.myplugins'}}
+
+        mock_plugin_manager, _ = self._create(plugins)
+
+        mock_plugin_manager.return_value.create_plugin.assert_called_once_with(
+            'MyPlugin', 'user.myplugins.MyPlugin', plugins['MyPlugin'])
+
+    def test_plugin_option_is_used(self):
+        plugins = {'MyPlugin': {'plugin': 'user.myplugins.MyPlugin'}}
+
+        mock_plugin_manager, _ = self._create(plugins)
+
+        mock_plugin_manager.return_value.create_plugin.assert_called_once_with(
+            'MyPlugin', 'user.myplugins.MyPlugin', plugins['MyPlugin'])
+
+    def test_module_option_takes_precedence_over_plugin(self):
+        plugins = {'MyPlugin': {'module': 'user.myplugins', 'plugin': 'user.other.MyPlugin'}}
+
+        mock_plugin_manager, _ = self._create(plugins)
+
+        mock_plugin_manager.return_value.create_plugin.assert_called_once_with(
+            'MyPlugin', 'user.myplugins.MyPlugin', plugins['MyPlugin'])
+
+    def test_empty_module_falls_back_to_plugin(self):
+        plugins = {'MyPlugin': {'module': '', 'plugin': 'user.myplugins.MyPlugin'}}
+
+        mock_plugin_manager, _ = self._create(plugins)
+
+        mock_plugin_manager.return_value.create_plugin.assert_called_once_with(
+            'MyPlugin', 'user.myplugins.MyPlugin', plugins['MyPlugin'])
+
+    def test_missing_plugin_and_module_is_logged_and_skipped(self):
+        plugins = {'MyPlugin': {'enable': 'true'}}
+
+        mock_plugin_manager, mock_logger_queue = self._create(plugins)
+
+        mock_plugin_manager.return_value.create_plugin.assert_not_called()
+        errors = [entry for entry in (call[0][0] for call in mock_logger_queue.put.call_args_list)
+                  if entry['log_type'] == 'ERROR']
+        self.assertEqual(len(errors), 1)
+        self.assertIn('MyPlugin', errors[0]['msg_text'])
+        self.assertIn("'plugin' or 'module'", errors[0]['msg_text'])
+
+
 class _BlockingProcessor(user.mqttpublish.QueueProcessor):
     """ A worker that only resets its signal handlers, then idles. """
     def __init__(self, ready, *args, **kwargs):

@@ -1725,11 +1725,17 @@ class QueueProcessor(_ProcessBase):  # pylint: disable=too-many-instance-attribu
                                             self.all_topics,
                                             self.weewx_dict)
         for plugin in self.plugins:
-            if 'module' in self.plugins[plugin]:
-                plugin_name = self.plugins[plugin]['module'] + '.' + plugin
+            plugin_dict = self.plugins[plugin]
+            if plugin_dict.get('module'):
+                plugin_name = f"{plugin_dict['module']}.{plugin}"
+            elif plugin_dict.get('plugin'):
+                plugin_name = plugin_dict['plugin']
             else:
-                plugin_name = self.plugins[plugin]['plugin']
-            self.plugin_manager.create_plugin(plugin, plugin_name, self.plugins[plugin])
+                # Match Configurator._validate_plugin: a bad section must not take the service down.
+                self.logger_queue.put(mqttcommon.Logger.create_entry(
+                    self.name, 'ERROR', None, f"{plugin} is missing the 'plugin' or 'module' option."))
+                continue
+            self.plugin_manager.create_plugin(plugin, plugin_name, plugin_dict)
 
     def process_queue(self):
         """ Pull items off the queue and process them until asked to shut down. """
