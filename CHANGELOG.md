@@ -13,12 +13,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Shutting down with `multiprocess` no longer hangs when the worker does not stop, and a worker
   that exits is reported with its exit code instead of records being fed to it silently.
 - Check the return code in the on_connect callback so failed connections are handled.
+- `log_mqtt = true` now enables paho's MQTT logging; the code had been reading `mqtt_log` instead.
 - Compare the redundant/duplicate suppression threshold against the unformatted value.
 - Handle None values when applying the redundant/duplicate suppression threshold.
+- The `interval_end_ts` field is published only for topics with `minimum_interval`, when an interval
+  has rolled over and there is data to publish; it is no longer published as null otherwise.
 - TLS 1.2 works on builds that no longer provide the legacy 'PROTOCOL_TLSv1_2' constant, such as
   one built against OpenSSL 4. An unavailable 'tls_version' is now reported as invalid instead of
   raising a KeyError.
-- MQTTConfigHA now ensures published values use WeeWX units.
+- MQTTConfigHA now ensures published values use WeeWX units; the `mile` unit is reported as `mi` and
+  the `no2` device class is `nitrogen_dioxide`.
+- An MQTTConfigHA device is enabled by default when `enable` is omitted, as documented, instead of
+  being skipped.
+- The MQTTArchiveValues plugin no longer prints the archive record to stdout.
 - A plugin section without a 'plugin' or 'module' option is logged as an error and skipped instead
   of raising a KeyError that stopped the publishing worker.
 
@@ -28,6 +35,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   shutdown log messages.
 - A QoS > 0 publish that paho queues while disconnected is now tracked as in flight, so shutdown
   waits for it to be sent after reconnecting.
+- MQTT reconnects are handled by the paho mqtt network loop, which keeps reconnecting until the
+  broker is available again. The reconnect backoff is configured with `min_delay` and `max_delay`.
+  The initial connection uses the same loop, so a broker that is down at startup is retried in
+  place instead of consuming the publishing thread's restart budget.
 - Logging follows the shared weewx-mqtt wording and format: connection lifecycle, error,
   validation and deprecation messages, consistent terminology and spelling, and log line prefixes
   of the form `(component-thread_id-archive_timestamp)`.
@@ -38,6 +49,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   safe to call more than once, and no longer stalls process exit if it was skipped.
 - A publish while disconnected is no longer logged as an error: at QoS 0 paho drops the message,
   which is what at-most-once permits, and at QoS > 0 paho queues it for the network loop.
+- The standalone `mqttpublish.py` command now takes `configure` and `simulate` subcommands; the old
+  `--messages` mode is `simulate`.
 
 ### Added
 
@@ -67,9 +80,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `[[[[origin]]]]` stay free-form, and `[[[[component_data]]]]` and `[[[[topics]]]]` are checked
   with the plugin's own hooks.
 - The `MQTTArchiveValues` plugin now supports `ignore_fields` and `add_fields` in the topic section
-  (`[[topics]][[[topic-name]]]`), so each topic can tune which archive fields it carries; the
-  plugin-level options are deprecated but still honoured as the default for every topic.
+  (`[[topics]][[[topic-name]]]`), so each topic can tune which archive fields it carries.
 - Added a `wait_for_inflight` option, so shutdown can wait for paho to confirm in-flight messages.
+- Added a `wait_for_thread_shutdown` option (default 10 seconds) to bound how long shutdown waits
+  for threads.
 - Added an `on_publish` plugin callback, and the `monitor_on_publish` option to monitor its
   execution time.
 - Added a `mqtt_publish` plugin callback. The immediate timing runs before the message is published,
@@ -79,20 +93,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   execution time.
 - A plugin can be loaded multiple times with different configurations.
 - The data queue size is passed into plugin callbacks.
-- Alpha release support for the MQTTMessageTracker plugin, see
+- Added alpha support for the `MQTTMessageTracker` plugin, which records the outcome of each
+  publish to the tracked topics (`failed`, `inflight`, `confirmed` or `unconfirmed`) in a database
+  of its own. The install adds a disabled `[MQTTMessageTracker]` section, a
+  `message_tracker_binding` and a `message_tracker` database. See
   https://weewx-mqtt.github.io/publish/plugins/messagetracker/
+- The tracker can republish unresolved messages after the connection returns (`[[republish]]`:
+  `on_startup`, `on_reconnect`, `include_before_last_success`), prunes old messages with
+  `confirmed_retention` (default 7 days) and `error_retention` (default 0), and rejects tracked
+  topics published at QoS 0.
+- Added the `mqtttracker` tool with `republish`, `prune` and `status` subcommands. It finds WeeWX
+  when run by path, so it runs without `PYTHONPATH`.
 
 ### Deprecated
 
-- `[PublishWeeWX]` was replaced by `[MQTTPublish]` (prior to V1).
-- `[MQTTPublish]` / `[[lwt]]` has changed to `[MQTTPublish]` / `[[availability_topic]]`. See,
+- `[PublishWeeWX]` was replaced by `[MQTTPublish]` (prior to V1) and is no longer supported; the
+  compatibility service is removed and a `[[PublishWeeWX]]` subsection is reported as a validation
+  error.
+- `[MQTTPublish]` / `[[lwt]]` has changed to `[MQTTPublish]` / `[[availability_topic]]`. It is no
+  longer converted and is reported as a validation error. See,
   https://weewx-mqtt.github.io/publish/common-options/availability-topic.html
 - `[MQTTPublish]` `[[topics]]` / `[[[topic-name]]]` / `[[[[aggregates]]]]` has been replaced by the
-  `MQTTAggregateValues` plugin. See,
-  https://weewx-mqtt.github.io/publish/plugins/aggregatevalues/
+  `MQTTAggregateValues` plugin. It is no longer converted and is reported as a validation error.
+  See, https://weewx-mqtt.github.io/publish/plugins/aggregatevalues/
 - `[MQTTPublish]` `max_retries`, `wait_between_retries`, and `wait_for_connection` are deprecated
   and no longer used. Reconnection is handled by the paho mqtt network loop, configured with
   `min_delay` and `max_delay`. See, https://weewx-mqtt.github.io/publish/common-options/
+- `[MQTTConfigHA]` `component_data` is deprecated, configure it in each device's
+  `[[[[component_data]]]]` section. It is still honoured as the default for every device.
+- `[MQTTArchiveValues]` plugin-level `ignore_fields` and `add_fields` are deprecated, configure them
+  in each topic's section. They are still honoured as the default for every topic.
 
 ## [1.3.0]
 
