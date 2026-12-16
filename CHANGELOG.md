@@ -8,18 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- 'multiprocess' works on macOS. The worker is forked there instead of spawned, and a queue size
-  that the platform cannot report is logged as 'unknown'.
-- Random locks/stalls when reading from the multiprocessing data queue (#39).
-- Do not hang WeeWX on exit when the multiprocessing publishing worker does not stop.
-- Report a multiprocessing publishing worker that exits, with its exit code, instead of silently
-  feeding records to a worker that is not picklable.
-- Use the fork start method explicitly for the publishing sub-process. Python 3.14 makes
-  'forkserver' the default on Linux, which pickles the process object and fails because the worker
-  is handed objects that are not picklable.
-- Stop the publishing sub-process stalling when WeeWX logs from inside it.
-- Ensure the queue 'loop' method is called even when no data is waiting, by giving the data queue
-  get() a configurable timeout.
+- `multiprocess` works on macOS and Python 3.14, no longer locks or stalls on the data queue
+  (#39), and does not stall when WeeWX logs from inside the worker.
+- Shutting down with `multiprocess` no longer hangs when the worker does not stop, and a worker
+  that exits is reported with its exit code instead of records being fed to it silently.
 - Check the return code in the on_connect callback so failed connections are handled.
 - Compare the redundant/duplicate suppression threshold against the unformatted value.
 - Handle None values when applying the redundant/duplicate suppression threshold.
