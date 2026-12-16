@@ -8,47 +8,82 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Fixes to multiprocessing implementation
-  - 'multiprocess' works on macOS. The worker is forked there instead of spawned, and a queue
-    size that the platform cannot report is logged as 'unknown'.
-  - Random locks/ stalls when reading from the multiprocessing data queue (#39).
-  - Do not hang WeeWX on exit when the multiprocessing publishing worker does not stop.
-  - Report a multiprocessing publishing worker that exits, with its exit code, instead of
-    silently feeding records to a worker that is not picklable.
-  - Use the fork start method explicitly for the publishing sub-process.
-    Python 3.14 makes 'forkserver' the default on Linux, which pickles the process object and
-   fails because the worker is handed objects that are not picklable.
-  - Stop the publishing sub-process stalling when WeeWX logs from inside it.
-  - Ensure the queue 'loop' method is called even when no data is waiting, by giving the
-    data queue get() a configurable timeout.
-  - Check the return code in the on_connect callback so failed connections are handled.
-  - Compare the redundant/duplicate suppression threshold against the unformatted value.
-  - Handle None values when applying the redundant/duplicate suppression threshold.
-  - TLS 1.2 works on builds that no longer provide the legacy 'PROTOCOL_TLSv1_2' constant,
-    such as one built against OpenSSL 4. An unavailable 'tls_version' is now reported as invalid
-    instead of raising a KeyError.
-  - MQTTConfigHA now ensures published values use WeeWX units.
-  - A plugin section without a 'plugin' or 'module' option is logged as an error and skipped
-    instead of raising a KeyError that stopped the publishing worker.
+- 'multiprocess' works on macOS. The worker is forked there instead of spawned, and a queue size
+  that the platform cannot report is logged as 'unknown'.
+- Random locks/stalls when reading from the multiprocessing data queue (#39).
+- Do not hang WeeWX on exit when the multiprocessing publishing worker does not stop.
+- Report a multiprocessing publishing worker that exits, with its exit code, instead of silently
+  feeding records to a worker that is not picklable.
+- Use the fork start method explicitly for the publishing sub-process. Python 3.14 makes
+  'forkserver' the default on Linux, which pickles the process object and fails because the worker
+  is handed objects that are not picklable.
+- Stop the publishing sub-process stalling when WeeWX logs from inside it.
+- Ensure the queue 'loop' method is called even when no data is waiting, by giving the data queue
+  get() a configurable timeout.
+- Check the return code in the on_connect callback so failed connections are handled.
+- Compare the redundant/duplicate suppression threshold against the unformatted value.
+- Handle None values when applying the redundant/duplicate suppression threshold.
+- TLS 1.2 works on builds that no longer provide the legacy 'PROTOCOL_TLSv1_2' constant, such as
+  one built against OpenSSL 4. An unavailable 'tls_version' is now reported as invalid instead of
+  raising a KeyError.
+- MQTTConfigHA now ensures published values use WeeWX units.
+- A plugin section without a 'plugin' or 'module' option is logged as an error and skipped instead
+  of raising a KeyError that stopped the publishing worker.
 
-### Enhancements
+### Changed
 
-- Added configure mode to the `mqttpublish` command, using the shared `user.weewx_common` configurator
-  (API 1.2): `--create-example`, `--print-configspec`, `--validate`, `--export`, `--add-from`,
-  `--update-from`, `--replace-with`, `--remove`, `--output`, `--no-backup`, `--top-level`, and
-  `--enable` for the `[MQTTPublish]` section, plus a `simulate` command for test loop packets.
+- Direct logging and the bounded in-flight drain now come from the shared `user.mqttcommon`
+  (API 1.3).
+- Improved shutdown logic flow, with timeouts when stopping threads/processes and consistent
+  shutdown log messages.
+- A QoS > 0 publish that paho queues while disconnected is now tracked as in flight, so shutdown
+  waits for it to be sent after reconnecting.
+- Connection lifecycle messages use the shared wording: 'Connecting to host:port.', 'Connected with
+  result code ..., ...', 'Subscribing to topic, mid ..., result code ...', and 'Subscribing to
+  topic, mid ..., result code ...'.
+- Error and validation messages use the shared wording: 'Unable to ...: ...', 'Invalid <thing>,
+  <value>.', and one trailing period.
+- Deprecation messages use the shared wording ('<option> is deprecated, use <replacement>.',
+  '<option> is deprecated, it is no longer used.'), with one trailing period and correct spacing.
+- Log messages use consistent terminology and spelling ('qos', 'database'), and the publish timing
+  line no longer contains a double space.
+- Log the startup environment (version, WeeWX version, Python, platform, locale, paho.mqtt, logging
+  settings, and record augmentation/generation) through the shared 'log_environment' block, using
+  the 'Label: value.' format.
+- Configuration diagnostics use the 'Label: value.' format with one trailing period: 'Sanitized
+  configuration (removed: password): ...', 'Plugins: [...]', 'Loop topics: ...', and 'Archive
+  topics: ...'. The mqtt configuration is logged the same way, and the topics are now logged once
+  instead of twice.
+- The Logger now owns the log queue and the logging thread. Shutting down flushes queued log
+  messages, is safe to call more than once, and no longer stalls process exit if it was skipped.
+- Log line prefixes use the format converged across the weewx-mqtt extensions, defined by the
+  shared 'user.mqttcommon': (component-thread_id-archive_timestamp).
+- Align the logging call style with the subscribe extension. Logger.trace/debug/info/error take a
+  message id (publish has no message ids, so all current messages pass None), and every log queue
+  entry is built by Logger.create_entry, which adds msg_id and the emitting thread's thread_id.
+  Log output is unchanged.
+- A publish while disconnected is no longer logged as an error: at QoS 0 paho drops the message,
+  which is what at-most-once permits, and at QoS > 0 paho queues it for the network loop.
+
+### Added
+
+- Added configure mode to the `mqttpublish` command, using the shared `user.weewx_common`
+  configurator (API 1.2): `--create-example`, `--print-configspec`, `--validate`, `--export`,
+  `--add-from`, `--update-from`, `--replace-with`, `--remove`, `--output`, `--no-backup`,
+  `--top-level`, and `--enable` for the `[MQTTPublish]` section, plus a `simulate` command for
+  test loop packets.
 - The configure mode validates each plugin named by the `[MQTTPublish]` `plugins` option: a missing
-  plugin section, a missing or unresolvable plugin path, and the deprecated `[[plugins]]` mapping are
-  errors, and the validator of a plugin that provides one runs as well. Plugins without a validator
-  are presence-only.
+  plugin section, a missing or unresolvable plugin path, and the deprecated `[[plugins]]` mapping
+  are errors, and the validator of a plugin that provides one runs as well. Plugins without a
+  validator are presence-only.
 - Validate the MQTTPublish configuration at startup with the shared `user.weewx_common` validator
   (API 1.2). Unknown options and deprecated options are reported before anything is configured from
-  them, and `[[topics]][[[topic-name]]]` and `[[[[fields]]]][[[[[field-name]]]]]` are checked against
-  the option reference. `stop_on_validation_errors` controls whether the errors stop WeeWX from
-  starting or are only logged (the default).
+  them, and `[[topics]][[[topic-name]]]` and `[[[[fields]]]][[[[[field-name]]]]]` are checked
+  against the option reference. `stop_on_validation_errors` controls whether the errors stop WeeWX
+  from starting or are only logged (the default).
 - The `MQTTArchiveValues` plugin now exposes a `MQTTArchiveValuesConfiguration` validator, wired in
-  via `MQTTPlugin.configuration`, for the upcoming shared configurator to run against each configured
-  plugin section.
+  via `MQTTPlugin.configuration`, for the shared configurator to run against each configured plugin
+  section.
 - The `MQTTAggregateValues` plugin now exposes a `MQTTAggregateValuesConfiguration` validator,
   covering `offset` and `[[topics]][[[topic-name]]][[[[observation-name]]]]`.
 - The `MQTTMessageTracker` plugin now exposes a `MQTTMessageTrackerConfiguration` validator,
@@ -60,60 +95,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The `MQTTArchiveValues` plugin now supports `ignore_fields` and `add_fields` in the topic section
   (`[[topics]][[[topic-name]]]`), so each topic can tune which archive fields it carries; the
   plugin-level options are deprecated but still honoured as the default for every topic.
-- Direct logging and the bounded in-flight drain now come from the shared `user.mqttcommon` (API 1.3).
-- Added a wait_for_inflight option, so shutdown can wait for paho to confirm in-flight messages.
-- Improved shutdown logic flow, with timeouts when stopping threads/processes.
+- Added a `wait_for_inflight` option, so shutdown can wait for paho to confirm in-flight messages.
+- Added an `on_publish` plugin callback, and the `monitor_on_publish` option to monitor its
+  execution time.
+- Added a `mqtt_publish` plugin callback. The immediate timing runs before the message is published,
+  the delay timing runs after and provides the message id.
+- Plugins can optionally implement a `shutdown` method, called when the publishing thread stops.
+- Added an `on_disconnect` plugin callback, and the `monitor_on_disconnect` option to monitor its
+  execution time.
+- A plugin can be loaded multiple times with different configurations.
+- The data queue size is passed into plugin callbacks.
+- Alpha release support for the MQTTMessageTracker plugin, see
+  https://weewx-mqtt.github.io/publish/plugins/messagetracker/
 
-  - Improved logging
-    - Connection lifecycle messages use the shared wording: 'Connecting to host:port.',
-      'Connected with result code ..., ...', 'Subscribing to topic, mid ..., result code ...',
-      and 'Subscribing to topic, mid ..., result code ...'.
-    - Error and validation messages use the shared wording: 'Unable to ...: ...',
-      'Invalid <thing>, <value>.', and one trailing period.
-    - Deprecation messages use the shared wording ('<option> is deprecated, use <replacement>.',
-      '<option> is deprecated, it is no longer used.'), with one trailing period and correct
-      spacing.
-    - Log messages use consistent terminology and spelling ('qos', 'database'), and the publish
-      timing line no longer contains a double space.
-    - Log the startup environment (version, WeeWX version, Python, platform, locale, paho.mqtt,
-      logging settings, and record augmentation/generation) through the shared 'log_environment'
-      block, using the 'Label: value.' format.
-    - Configuration diagnostics use the 'Label: value.' format with one trailing period:
-      'Sanitized configuration (removed: password): ...', 'Plugins: [...]', 'Loop topics: ...',
-      and 'Archive topics: ...'. The mqtt configuration is logged the same way, and the topics are
-      now logged once instead of twice.
-    - The Logger now owns the log queue and the logging thread. Shutting down flushes queued log
-      messages, is safe to call more than once, and no longer stalls process exit if it was skipped.
-    - Log line prefixes use the format converged across the weewx-mqtt extensions, defined by the
-      shared 'user.mqttcommon': (component-thread_id-archive_timestamp).
-    - Consistent shutdown log messages
-    - Align the logging call style with the subscribe extension. Logger.trace/debug/info/error take a
-      message id (publish has no message ids, so all current messages pass None), and every log queue
-      entry is built by Logger.create_entry, which adds msg_id and the emitting thread's thread_id.
-      Log output is unchanged.
-  - Plugin improvements
-    - Added an on_publish plugin callback, and the monitor_on_publish option to monitor its execution time.
-    - Added a mqtt_publish plugin callback. The immediate timing runs before the message is published,
-      the delay timing runs after and provides the message id.
-    - Plugins can optionally implement a shutdown method, called when the publishing thread stops.
-    - Added an on_disconnect plugin callback, and the monitor_on_disconnect option to monitor
-      its execution time.
-    - A plugin can be loaded multiple times with different configurations.
-    - The data queue size is passed into plugin callbacks.
+### Deprecated
 
-Notes:
-
-The following are deprecated and no longer used.
-- [PublishWeeWX] was replaced by [MQTTPublish] (prior to V1).
-- [MQTTPublish] / [[lwt]] has changed to [MQTTPublish] / [[availability_topic]].
-  See, https://weewx-mqtt.github.io/publish/common-options/availability-topic.html
-- [MQTTPublish] [[topics]] / [[[topic-name]]] / [[[[aggregates]]]] has been replaced witht plugin MQTTAggregateValues
-  See, https://weewx-mqtt.github.io/publish/plugins/aggregatevalues/
-- [MQTTPublish] max_retries, wait_between_retries, and wait_for_connection are deprecated and no longer used.
-  Reconnection is handled by the paho mqtt network loop, configured with min_delay and max_delay.
-  See, https://weewx-mqtt.github.io/publish/common-options/
-
-Alpha release support for MessageTracker plugin, see https://weewx-mqtt.github.io/publish/plugins/messagetracker/
+- `[PublishWeeWX]` was replaced by `[MQTTPublish]` (prior to V1).
+- `[MQTTPublish]` / `[[lwt]]` has changed to `[MQTTPublish]` / `[[availability_topic]]`. See,
+  https://weewx-mqtt.github.io/publish/common-options/availability-topic.html
+- `[MQTTPublish]` `[[topics]]` / `[[[topic-name]]]` / `[[[[aggregates]]]]` has been replaced by the
+  `MQTTAggregateValues` plugin. See,
+  https://weewx-mqtt.github.io/publish/plugins/aggregatevalues/
+- `[MQTTPublish]` `max_retries`, `wait_between_retries`, and `wait_for_connection` are deprecated
+  and no longer used. Reconnection is handled by the paho mqtt network loop, configured with
+  `min_delay` and `max_delay`. See, https://weewx-mqtt.github.io/publish/common-options/
 
 ## [1.3.0]
 
