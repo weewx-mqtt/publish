@@ -24,36 +24,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- Direct logging and the bounded in-flight drain now come from the shared `user.mqttcommon`
-  (API 1.3).
 - Improved shutdown logic flow, with timeouts when stopping threads/processes and consistent
   shutdown log messages.
 - A QoS > 0 publish that paho queues while disconnected is now tracked as in flight, so shutdown
   waits for it to be sent after reconnecting.
-- Connection lifecycle messages use the shared wording: 'Connecting to host:port.', 'Connected with
-  result code ..., ...', 'Subscribing to topic, mid ..., result code ...', and 'Subscribing to
-  topic, mid ..., result code ...'.
-- Error and validation messages use the shared wording: 'Unable to ...: ...', 'Invalid <thing>,
-  <value>.', and one trailing period.
-- Deprecation messages use the shared wording ('<option> is deprecated, use <replacement>.',
-  '<option> is deprecated, it is no longer used.'), with one trailing period and correct spacing.
-- Log messages use consistent terminology and spelling ('qos', 'database'), and the publish timing
-  line no longer contains a double space.
-- Log the startup environment (version, WeeWX version, Python, platform, locale, paho.mqtt, logging
-  settings, and record augmentation/generation) through the shared 'log_environment' block, using
-  the 'Label: value.' format.
-- Configuration diagnostics use the 'Label: value.' format with one trailing period: 'Sanitized
-  configuration (removed: password): ...', 'Plugins: [...]', 'Loop topics: ...', and 'Archive
-  topics: ...'. The mqtt configuration is logged the same way, and the topics are now logged once
-  instead of twice.
-- The Logger now owns the log queue and the logging thread. Shutting down flushes queued log
-  messages, is safe to call more than once, and no longer stalls process exit if it was skipped.
-- Log line prefixes use the format converged across the weewx-mqtt extensions, defined by the
-  shared 'user.mqttcommon': (component-thread_id-archive_timestamp).
-- Align the logging call style with the subscribe extension. Logger.trace/debug/info/error take a
-  message id (publish has no message ids, so all current messages pass None), and every log queue
-  entry is built by Logger.create_entry, which adds msg_id and the emitting thread's thread_id.
-  Log output is unchanged.
+- Logging follows the shared weewx-mqtt wording and format: connection lifecycle, error,
+  validation and deprecation messages, consistent terminology and spelling, and log line prefixes
+  of the form `(component-thread_id-archive_timestamp)`.
+- The startup environment is logged (version, WeeWX version, Python, platform, locale, paho.mqtt,
+  logging settings, and record augmentation/generation), and configuration diagnostics use the
+  shared 'Label: value.' format. Topics are logged once instead of twice.
+- The Logger owns the log queue and the logging thread: shutting down flushes queued messages, is
+  safe to call more than once, and no longer stalls process exit if it was skipped.
 - A publish while disconnected is no longer logged as an error: at QoS 0 paho drops the message,
   which is what at-most-once permits, and at QoS > 0 paho queues it for the network loop.
 
