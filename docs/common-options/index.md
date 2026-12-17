@@ -221,7 +221,8 @@ The default value is `true`.
 #### password
 
 The password for broker authentication.
-The default is `None`.
+Set both `username` and `password`, or neither.
+The default is unset.
 
 #### port
 
@@ -237,4 +238,5 @@ The default value is `MQTTv311`.
 #### username
 
 The username for broker authentication.
-The default value is `None`.
+Set both `username` and `password`, or neither.
+The default is unset; leave both unset when the broker allows anonymous access.

@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The shipped `username` and `password` options are blank and treated as unset, so a default
+  configuration connects anonymously instead of sending the literal string 'None' as credentials (#45).
 - Log connection and disconnect failures with their MQTT v5 reason code description
   instead of paho's generic `Unknown error`.
 - `multiprocess` works on macOS and Python 3.14, no longer locks or stalls on the data queue

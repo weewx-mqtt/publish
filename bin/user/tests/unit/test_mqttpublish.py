@@ -91,6 +91,19 @@ class TestMQTTConnectionOptions(unittest.TestCase):
         self.assertEqual(options['min_delay'], 2)
         self.assertEqual(options['max_delay'], 60)
 
+    def test_blank_credentials_are_unset(self):
+        # ConfigObj parses a shipped blank option as an empty string, not None.
+        options = user.mqttpublish.mqtt_connection_options({'username': '', 'password': ''})
+
+        self.assertIsNone(options['username'])
+        self.assertIsNone(options['password'])
+
+    def test_a_blank_shipped_password_leaves_a_configured_username_anonymous(self):
+        options = user.mqttpublish.mqtt_connection_options({'username': 'user', 'password': ''})
+
+        self.assertEqual(options['username'], 'user')
+        self.assertIsNone(options['password'])
+
     def test_default_clientid(self):
         options = user.mqttpublish.mqtt_connection_options({}, default_clientid='tool')
 

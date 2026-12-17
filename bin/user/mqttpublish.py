@@ -90,9 +90,10 @@ CONFIG_SPEC_TEXT = """ \
     # Default is 60.
     keepalive = 60
 
-    # password for broker authentication.
-    # Default is None.
-    password = None
+    # The password for broker authentication.
+    # Set both username and password, or neither.
+    # Default is unset; leave both unset when the broker allows anonymous access.
+    password =
 
     # The port to connect to.
     # Default is 1883.
@@ -103,9 +104,10 @@ CONFIG_SPEC_TEXT = """ \
     # Default is MQTTv311,
     protocol = MQTTv311
 
-    # username for broker authentication.
-    # Default is None.
-    username = None
+    # The username for broker authentication.
+    # Set both username and password, or neither.
+    # Default is unset; leave both unset when the broker allows anonymous access.
+    username =
 
     # A list of plugins for MQTTPublish.
     # Each entry must have a corresponding section, [plugin-name] in the weewx configuration file.
@@ -417,8 +419,8 @@ def mqtt_connection_options(service_dict, default_clientid=None):
         'host': service_dict.get('host', 'localhost'),
         'port': to_int(service_dict.get('port', 1883)),
         'keepalive': to_int(service_dict.get('keepalive', 60)),
-        'username': service_dict.get('username', None),
-        'password': service_dict.get('password', None),
+        'username': service_dict.get('username') or None,
+        'password': service_dict.get('password') or None,
         'clientid': service_dict.get('clientid', default_clientid or
                                      f'MQTTPublish-{random.randint(1000, 9999)}'),  # NOSONAR - just need a unique id
         'protocol': mqttcommon.parse_protocol(service_dict.get('protocol', 'MQTTv311')),

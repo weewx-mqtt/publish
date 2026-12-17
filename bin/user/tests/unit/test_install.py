@@ -59,6 +59,23 @@ class TestInstallConfig(unittest.TestCase):
         self.assertEqual(topics['REPLACE_ME']['enable'], 'false')
         self.assertNotIn('retention', topics['REPLACE_ME'])
 
+    def test_credentials_ship_unset(self):
+        section = self.config['MQTTPublish']
+
+        self.assertEqual(section['username'], '')
+        self.assertEqual(section['password'], '')
+        self.assertIsNone(user.mqttpublish.mqtt_connection_options(section)['username'])
+        self.assertIsNone(user.mqttpublish.mqtt_connection_options(section)['password'])
+
+    def test_spec_credentials_ship_unset(self):
+        spec = configobj.ConfigObj(user.mqttpublish.CONFIG_SPEC_TEXT.splitlines())
+        section = spec['MQTTPublish']
+
+        self.assertEqual(section['username'], '')
+        self.assertEqual(section['password'], '')
+        self.assertIsNone(user.mqttpublish.mqtt_connection_options(section)['username'])
+        self.assertIsNone(user.mqttpublish.mqtt_connection_options(section)['password'])
+
     def test_the_version_matches_the_module(self):
         self.assertEqual(self.install.VERSION, user.mqttpublish.VERSION)
 
