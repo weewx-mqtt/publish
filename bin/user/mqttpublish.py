@@ -48,7 +48,7 @@ from user.weewx_common import ConfigValidator, apply_stop_on_validation_errors
 
 # All the weewx-mqtt extensions ship their own copy of mqttcommon. Fail loudly when the
 # loaded copy is older than this extension needs, instead of with a mysterious error later.
-if getattr(mqttcommon, 'MQTTCOMMON_API', (0, 0)) < (1, 3):
+if getattr(mqttcommon, 'MQTTCOMMON_API', (0, 0)) < (1, 4):
     raise ImportError("user.mqttcommon is too old. An older weewx-mqtt extension likely overwrote it during"
                       " install; reinstall or upgrade all the weewx-mqtt extensions.")
 
@@ -58,7 +58,7 @@ if getattr(weewx_common, 'WEEWX_COMMON_API', (0, 0)) < (1, 2):
     raise ImportError("user.weewx_common is too old. An older weewx-mqtt extension likely overwrote it during"
                       " install; reinstall or upgrade all the weewx-mqtt extensions.")
 
-VERSION = "2.0.0-rc04a"
+VERSION = "2.0.0-rc05a"
 
 # How long the feeder waits for the worker to stop, and then after each signal it sends, in seconds.
 PROCESSOR_SHUTDOWN_TIMEOUT = 5
@@ -694,13 +694,14 @@ class Publisher:  # pylint: disable=too-many-instance-attributes
         if int(rc) != 0:
             self.logger_queue.put(mqttcommon.Logger.create_entry(self.name, 'ERROR', None,
                                                                  f"Connection refused with result code {int(rc)}, "
-                                                                 f"{mqtt.error_string(rc)}"))
+                                                                 f"{mqttcommon.reason_code_string(self.api, 'on_connect', rc)}"))
             self.logger_queue.put(mqttcommon.Logger.create_entry(self.name, 'ERROR', None,
                                                                  f"Connection flags: {str(flags)}."))
             return
 
         self.logger_queue.put(mqttcommon.Logger.create_entry(self.name, 'INFO', None,
-                                                             f"Connected with result code {int(rc)}, {mqtt.error_string(rc)}"))
+                                                             f"Connected with result code {int(rc)}, "
+                                                             f"{mqttcommon.reason_code_string(self.api, 'on_connect', rc)}"))
 
         self._handle_connect_success((client, userdata, flags, rc, properties))
 
@@ -812,7 +813,8 @@ class Publisher:  # pylint: disable=too-many-instance-attributes
         """ The connection was lost, or a disconnect was requested. Mark as not connected. """
         rc = callback_args[2]
         self.logger_queue.put(mqttcommon.Logger.create_entry(self.name, 'INFO' if int(rc) == 0 else 'ERROR', None,
-                                                             f"Disconnected with result code {int(rc)}, {mqtt.error_string(rc)}"))
+                                                             f"Disconnected with result code {int(rc)}, "
+                                                             f"{mqttcommon.reason_code_string(self.api, 'on_disconnect', rc)}"))
 
         # As of 1.6.1, Paho MQTT cannot have a callback invoke a second callback. So we won't reconnect here.
         # Because that would cause the on_connect callback to be called. Instead we will just mark as not connected.

@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Log connection and disconnect failures with their MQTT v5 reason code description
+  instead of paho's generic `Unknown error`.
 - `multiprocess` works on macOS and Python 3.14, no longer locks or stalls on the data queue
   (#39), and does not stall when WeeWX logs from inside the worker.
 - Shutting down with `multiprocess` no longer hangs when the worker does not stop, and a worker
