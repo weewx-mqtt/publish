@@ -13,18 +13,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Log connection and disconnect failures with their MQTT v5 reason code description
   instead of paho's generic `Unknown error`.
 - `multiprocess` works on macOS and Python 3.14, no longer locks or stalls on the data queue
-  (#39), and does not stall when WeeWX logs from inside the worker.
-- Shutting down with `multiprocess` no longer hangs when the worker does not stop, and a worker
-  that exits is reported with its exit code instead of records being fed to it silently.
-- Check the return code in the on_connect callback so failed connections are handled.
-- `log_mqtt = true` now enables paho's MQTT logging; the code had been reading `mqtt_log` instead.
-- Compare the redundant/duplicate suppression threshold against the unformatted value.
-- Handle None values when applying the redundant/duplicate suppression threshold.
+  (#39), does not stall when WeeWX logs from inside the worker, and shutting down no longer
+  hangs when the worker does not stop; a worker that exits is reported with its exit code
+  instead of records being fed to it silently.
+- Failed MQTT connections are now detected and logged as errors; the on_connect callback had
+  been ignoring paho's return code.
+- `log_mqtt = true` now enables paho's MQTT logging; the code had been reading a non-existent
+  `mqtt_log` option instead.
+- Refined duplicate suppression: now compares thresholds against unformatted values and safely handles `None` types.
 - The `interval_end_ts` field is published only for topics with `minimum_interval`, when an interval
   has rolled over and there is data to publish; it is no longer published as null otherwise.
-- TLS 1.2 works on builds that no longer provide the legacy 'PROTOCOL_TLSv1_2' constant, such as
-  one built against OpenSSL 4. An unavailable 'tls_version' is now reported as invalid instead of
-  raising a KeyError.
+- TLS 1.2 works on builds that no longer provide the legacy 'PROTOCOL_TLSv1_2' constant (e.g.,
+  one built against OpenSSL 4); an unavailable 'tls_version' is now reported as invalid instead
+  of raising a KeyError.
 - MQTTConfigHA now ensures published values use WeeWX units; the `mile` unit is reported as `mi` and
   the `no2` device class is `nitrogen_dioxide`.
 - An MQTTConfigHA device is enabled by default when `enable` is omitted, as documented, instead of
