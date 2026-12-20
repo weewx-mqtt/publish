@@ -36,24 +36,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- Improved shutdown logic flow, with timeouts when stopping threads/processes and consistent
-  shutdown log messages.
-- A QoS > 0 publish that paho queues while disconnected is now tracked as in flight, so shutdown
-  waits for it to be sent after reconnecting.
+- Shutdown:
+  - Threads and processes are stopped with timeouts, and shutdown log messages are consistent.
+  - A QoS > 0 publish that paho queues while disconnected is now tracked as in flight, so shutdown
+    waits for it to be sent after reconnecting.
+  - The Logger owns the logging thread that drains the log queue: shutting down flushes queued
+    messages, is safe to call more than once, and no longer stalls process exit if it was skipped.
+- Logging:
+  - Messages follow the shared weewx-mqtt wording and format, with consistent terminology across
+    connection lifecycle, error, validation and deprecation messages, and log line prefixes of the
+    form `(component-thread_id-archive_timestamp)`.
+  - The startup environment is logged (version, WeeWX version, Python, platform, locale,
+    paho.mqtt, logging settings, and record augmentation/generation), and configuration diagnostics
+    use the shared 'Label: value.' format.
+  - Topics are logged once instead of twice.
+  - A publish while disconnected is no longer logged as an error: at QoS 0 paho drops the message,
+    which is what at-most-once permits, and at QoS > 0 paho queues it for the network loop.
 - MQTT reconnects are handled by the paho mqtt network loop, which keeps reconnecting until the
   broker is available again. The reconnect backoff is configured with `min_delay` and `max_delay`.
   The initial connection uses the same loop, so a broker that is down at startup is retried in
   place instead of consuming the publishing thread's restart budget.
-- Logging follows the shared weewx-mqtt wording and format: connection lifecycle, error,
-  validation and deprecation messages, consistent terminology and spelling, and log line prefixes
-  of the form `(component-thread_id-archive_timestamp)`.
-- The startup environment is logged (version, WeeWX version, Python, platform, locale, paho.mqtt,
-  logging settings, and record augmentation/generation), and configuration diagnostics use the
-  shared 'Label: value.' format. Topics are logged once instead of twice.
-- The Logger owns the log queue and the logging thread: shutting down flushes queued messages, is
-  safe to call more than once, and no longer stalls process exit if it was skipped.
-- A publish while disconnected is no longer logged as an error: at QoS 0 paho drops the message,
-  which is what at-most-once permits, and at QoS > 0 paho queues it for the network loop.
 - The standalone `mqttpublish.py` command now takes `configure` and `simulate` subcommands; the old
   `--messages` mode is `simulate`.
 
