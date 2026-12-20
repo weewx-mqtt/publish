@@ -64,51 +64,51 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `--add-from`, `--update-from`, `--replace-with`, `--remove`, `--output`, `--no-backup`,
   `--top-level`, and `--enable` for the `[MQTTPublish]` section, plus a `simulate` command for
   test loop packets.
-- The configure mode validates each plugin named by the `[MQTTPublish]` `plugins` option: a missing
-  plugin section, a missing or unresolvable plugin path, and the deprecated `[[plugins]]` mapping
-  are errors, and the validator of a plugin that provides one runs as well. Plugins without a
-  validator are presence-only.
+  - It validates each plugin named by the `[MQTTPublish]` `plugins` option: a missing plugin
+    section, a missing or unresolvable plugin path, and the deprecated `[[plugins]]` mapping are
+    errors, and the validator of a plugin that provides one runs as well. Plugins without a
+    validator are presence-only.
 - Validate the MQTTPublish configuration at startup with the shared `user.weewx_common` validator
   (API 1.2). Unknown options and deprecated options are reported before anything is configured from
   them, and `[[topics]][[[topic-name]]]` and `[[[[fields]]]][[[[[field-name]]]]]` are checked
   against the option reference. `stop_on_validation_errors` controls whether the errors stop WeeWX
   from starting or are only logged (the default).
-- The `MQTTArchiveValues` plugin now exposes a `MQTTArchiveValuesConfiguration` validator, wired in
-  via `MQTTPlugin.configuration`, for the shared configurator to run against each configured plugin
-  section.
-- The `MQTTAggregateValues` plugin now exposes a `MQTTAggregateValuesConfiguration` validator,
-  covering `offset` and `[[topics]][[[topic-name]]][[[[observation-name]]]]`.
-- The `MQTTMessageTracker` plugin now exposes a `MQTTMessageTrackerConfiguration` validator,
-  covering its top-level options, `[[republish]]` and `[[topics]][[[topic-name]]]`.
-- The `MQTTConfigHA` plugin now exposes a `MQTTConfigHAConfiguration` validator. The plugin-level
-  options and `[[devices]][[[device-id]]]` are checked, a device's `[[[[device]]]]` and
-  `[[[[origin]]]]` stay free-form, and `[[[[component_data]]]]` and `[[[[topics]]]]` are checked
-  with the plugin's own hooks.
+- Each of the shipped plugins now exposes a configuration validator, wired in via
+  `MQTTPlugin.configuration`, for the shared configurator to run against each configured plugin
+  section:
+  - `MQTTArchiveValues` exposes a `MQTTArchiveValuesConfiguration` validator.
+  - `MQTTAggregateValues` exposes a `MQTTAggregateValuesConfiguration` validator, covering
+    `offset` and `[[topics]][[[topic-name]]][[[[observation-name]]]]`.
+  - `MQTTMessageTracker` exposes a `MQTTMessageTrackerConfiguration` validator, covering its
+    top-level options, `[[republish]]` and `[[topics]][[[topic-name]]]`.
+  - `MQTTConfigHA` exposes a `MQTTConfigHAConfiguration` validator: the plugin-level options and
+    `[[devices]][[[device-id]]]` are checked, a device's `[[[[device]]]]` and
+    `[[[[origin]]]]` stay free-form, and `[[[[component_data]]]]` and `[[[[topics]]]]` are
+    checked with the plugin's own hooks.
 - The `MQTTArchiveValues` plugin now supports `ignore_fields` and `add_fields` in the topic section
   (`[[topics]][[[topic-name]]]`), so each topic can tune which archive fields it carries.
-- Added a `wait_for_inflight` option, so shutdown can wait for paho to confirm in-flight messages.
-- Added a `wait_for_thread_shutdown` option (default 10 seconds) to bound how long shutdown waits
-  for threads.
-- Added an `on_publish` plugin callback, and the `monitor_on_publish` option to monitor its
-  execution time.
-- Added a `mqtt_publish` plugin callback. The immediate timing runs before the message is published,
-  the delay timing runs after and provides the message id.
-- Plugins can optionally implement a `shutdown` method, called when the publishing thread stops.
-- Added an `on_disconnect` plugin callback, and the `monitor_on_disconnect` option to monitor its
-  execution time.
-- A plugin can be loaded multiple times with different configurations.
-- The data queue size is passed into plugin callbacks.
+- Plugin framework:
+  - A plugin can be loaded multiple times with different configurations.
+  - Added `on_publish` and `on_disconnect` plugin callbacks, with the `monitor_on_publish` and
+    `monitor_on_disconnect` options to monitor their execution time.
+  - Added a `mqtt_publish` plugin callback: the immediate timing runs before the message is
+    published, the delay timing runs after and provides the message id.
+  - Plugins can optionally implement a `shutdown` method, called when the publishing thread stops.
+  - The data queue size is passed into plugin callbacks.
 - Added alpha support for the `MQTTMessageTracker` plugin, which records the outcome of each
   publish to the tracked topics (`failed`, `inflight`, `confirmed` or `unconfirmed`) in a database
   of its own. The install adds a disabled `[MQTTMessageTracker]` section, a
   `message_tracker_binding` and a `message_tracker` database. See
   https://weewx-mqtt.github.io/publish/plugins/messagetracker/
-- The tracker can republish unresolved messages after the connection returns (`[[republish]]`:
-  `on_startup`, `on_reconnect`, `include_before_last_success`), prunes old messages with
-  `confirmed_retention` (default 7 days) and `error_retention` (default 0), and rejects tracked
-  topics published at QoS 0.
+  - It can republish unresolved messages after the connection returns (`[[republish]]`:
+    `on_startup`, `on_reconnect`, `include_before_last_success`), prune old messages with
+    `confirmed_retention` (default 7 days) and `error_retention` (default 0), and reject tracked
+    topics published at QoS 0.
 - Added the `mqtttracker` tool with `republish`, `prune` and `status` subcommands. It finds WeeWX
   when run by path, so it runs without `PYTHONPATH`.
+- Added a `wait_for_inflight` option, so shutdown can wait for paho to confirm in-flight messages.
+- Added a `wait_for_thread_shutdown` option (default 10 seconds) to bound how long shutdown waits
+  for threads.
 
 ### Deprecated
 
