@@ -221,7 +221,7 @@ The default value is `true`.
 #### password
 
 The password for broker authentication.
-Set both `username` and `password`, or neither.
+Set both `username` and `password`, or neither, unless `send_username_without_password` is enabled.
 The default is unset.
 
 #### port
@@ -235,8 +235,15 @@ The MQTT protocol to use.
 Valid values are `MQTTv31`, `MQTTv311`, or `MQTTv5`.
 The default value is `MQTTv311`.
 
+#### send_username_without_password
+
+Send the username without a password. Use this when the broker expects an API key in the username field.
+It requires a non-empty `username` and an unset or empty `password`. A non-empty password,
+including the literal text `None`, is an error rather than being silently ignored.
+The default value is `false`.
+
 #### username
 
 The username for broker authentication.
-Set both `username` and `password`, or neither.
+Set both `username` and `password`, or neither, unless `send_username_without_password` is enabled.
 The default is unset; leave both unset when the broker allows anonymous access.

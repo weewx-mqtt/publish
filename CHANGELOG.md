@@ -61,6 +61,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Add opt-in `send_username_without_password` for username-only broker authentication in MQTTPublish
+  and `mqtttracker republish`. It defaults to `false`, requires a non-empty username and an unset or
+  empty password, and hides the username in the related logs.
 - Added configure mode to the `mqttpublish` command, using the shared `user.weewx_common`
   configurator (API 1.2): `--create-example`, `--print-configspec`, `--validate`, `--export`,
   `--add-from`, `--update-from`, `--replace-with`, `--remove`, `--output`, `--no-backup`,

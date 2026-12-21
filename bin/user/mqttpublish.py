@@ -48,7 +48,7 @@ from user.weewx_common import ConfigValidator, apply_stop_on_validation_errors
 
 # All the weewx-mqtt extensions ship their own copy of mqttcommon. Fail loudly when the
 # loaded copy is older than this extension needs, instead of with a mysterious error later.
-if getattr(mqttcommon, 'MQTTCOMMON_API', (0, 0)) < (1, 4):
+if getattr(mqttcommon, 'MQTTCOMMON_API', (0, 0)) < (1, 5):
     raise ImportError("user.mqttcommon is too old. An older weewx-mqtt extension likely overwrote it during"
                       " install; reinstall or upgrade all the weewx-mqtt extensions.")
 
@@ -91,7 +91,7 @@ CONFIG_SPEC_TEXT = """ \
     keepalive = 60
 
     # The password for broker authentication.
-    # Set both username and password, or neither.
+    # Set both username and password, or neither, unless send_username_without_password is true.
     # Default is unset; leave both unset when the broker allows anonymous access.
     password =
 
@@ -105,9 +105,15 @@ CONFIG_SPEC_TEXT = """ \
     protocol = MQTTv311
 
     # The username for broker authentication.
-    # Set both username and password, or neither.
+    # Set both username and password, or neither, unless send_username_without_password is true.
     # Default is unset; leave both unset when the broker allows anonymous access.
     username =
+
+    # Send the username without a password.
+    # Requires a non-empty username and an unset or empty password.
+    # For example, some brokers expect an API key in the username field.
+    # Default is false.
+    send_username_without_password = false
 
     # A list of plugins for MQTTPublish.
     # Each entry must have a corresponding section, [plugin-name] in the weewx configuration file.
@@ -413,14 +419,27 @@ def exit_code_text(exit_code):
     return str(exit_code)
 
 
+def _validate_username_only_authentication(service_dict):
+    """ Validate the opt-in username-only authentication settings. """
+    try:
+        username_only = to_bool(service_dict.get('send_username_without_password', False))
+    except ValueError as exception:
+        raise ValueError("Invalid 'send_username_without_password' option; expected a boolean.") from exception
+    if username_only:
+        mqttcommon.validate_username_only(service_dict.get('username'), service_dict.get('password'))
+    return username_only
+
+
 def mqtt_connection_options(service_dict, default_clientid=None):
     """ The MQTT connection options, shared by the service and the tools. """
+    username_only = _validate_username_only_authentication(service_dict)
     return {
         'host': service_dict.get('host', 'localhost'),
         'port': to_int(service_dict.get('port', 1883)),
         'keepalive': to_int(service_dict.get('keepalive', 60)),
         'username': service_dict.get('username') or None,
         'password': service_dict.get('password') or None,
+        'send_username_without_password': username_only,
         'clientid': service_dict.get('clientid', default_clientid or
                                      f'MQTTPublish-{random.randint(1000, 9999)}'),  # NOSONAR - just need a unique id
         'protocol': mqttcommon.parse_protocol(service_dict.get('protocol', 'MQTTv311')),
@@ -540,7 +559,8 @@ class Publisher:  # pylint: disable=too-many-instance-attributes
         self.client = self.get_client(mqtt_config['clientid'], mqtt_config['protocol'])
         self.set_callbacks(mqtt_config['log_mqtt'])
 
-        mqttcommon.apply_credentials(self.client, mqtt_config['username'], mqtt_config['password'])
+        mqttcommon.apply_credentials(self.client, mqtt_config['username'], mqtt_config['password'],
+                                     username_only=mqtt_config.get('send_username_without_password', False))
 
         tls_dict = mqtt_config.get('tls')
         if tls_dict and to_bool(tls_dict.get('enable', True)):
@@ -933,6 +953,7 @@ class MQTTPublish(StdService):  # pylint: disable=too-many-instance-attributes
         self.name = self.__class__.__name__
 
         service_dict = config_dict.get('MQTTPublish', {})
+        username_only = _validate_username_only_authentication(service_dict)
 
         # The logger starts the thread that logs queued messages, so its queue has to exist first.
         self.multiprocess = to_bool(service_dict.get('multiprocess', False))
@@ -943,6 +964,8 @@ class MQTTPublish(StdService):  # pylint: disable=too-many-instance-attributes
         self.plugins = self._configure_plugins(config_dict, service_dict)
 
         exclude_keys = ['password']
+        if username_only:
+            exclude_keys.append('username')
         sanitized_service_dict = {k: service_dict[k] for k in set(service_dict.keys()) - set(exclude_keys)}
         self.logger.debug(None, f"Sanitized configuration (removed: {', '.join(exclude_keys)}): "
                                 f"{sanitized_service_dict}.")
@@ -1073,9 +1096,13 @@ class MQTTPublish(StdService):  # pylint: disable=too-many-instance-attributes
         mqtt_config['lwt'] = service_dict.get('availability_topic', {})
 
         exclude_keys = ['password']
+        if mqtt_config['send_username_without_password']:
+            exclude_keys.append('username')
         sanitized_mqtt_config = {k: mqtt_config[k] for k in set(mqtt_config.keys()) - set(exclude_keys)}
         self.logger.debug(None, f"Sanitized MQTT configuration (removed: {', '.join(exclude_keys)}): "
                                 f"{sanitized_mqtt_config}.")
+        if mqtt_config['send_username_without_password']:
+            self.logger.info(None, "MQTT authentication: username without a password (username hidden).")
 
         monitor_config = {
             'monitor_queue': service_dict.get('monitor_queue'),
@@ -2033,6 +2060,10 @@ See https://weewx-mqtt.github.io/publish/configurator-mode/ for more information
                                section_deprecated_options=MQTTPublishConfiguration.deprecated_options,
                                error_msgs=error_msgs,
                                warn_msgs=warn_msgs)
+        try:
+            _validate_username_only_authentication(config)
+        except ValueError as exception:
+            error_msgs.append(str(exception))
 
         # A --top-level input is only the stanza, so the plugin sections are not available.
         # The hook is handed the stanza body; the full file the configurator loaded carries the

@@ -170,8 +170,11 @@ def republish_config(config_dict, plugin_section=DEFAULT_PLUGIN_SECTION, data_bi
     service_dict.pop('clientid', None)
     if clientid:
         service_dict['clientid'] = clientid
-    options = user.mqttpublish.mqtt_connection_options(
-        service_dict, default_clientid=f'MQTTPublish-republish-{random.randint(1000, 9999)}')  # NOSONAR - just need a unique id
+    try:
+        options = user.mqttpublish.mqtt_connection_options(
+            service_dict, default_clientid=f'MQTTPublish-republish-{random.randint(1000, 9999)}')  # NOSONAR - just need a unique id
+    except ValueError as exception:
+        raise RepublishConfigError(str(exception)) from exception
     return database_dict, table_name, options
 
 
@@ -326,7 +329,9 @@ class RepublishClient:  # pylint: disable=too-many-instance-attributes
             userdata=None, clean_session=True)
         self.client.on_connect = user.mqttcommon.adapt_callback(self.api, 'on_connect', self._on_connect)
         self.client.on_publish = user.mqttcommon.adapt_callback(self.api, 'on_publish', self._on_publish)
-        user.mqttcommon.apply_credentials(self.client, options['username'], options['password'])
+        user.mqttcommon.apply_credentials(
+            self.client, options['username'], options['password'],
+            username_only=options.get('send_username_without_password', False))
 
         tls_dict = options.get('tls')
         if tls_dict and to_bool(tls_dict.get('enable', True)):
@@ -455,6 +460,8 @@ def republish(database_dict, table, options, *, statuses=None,
         if dry_run or not selected:
             return selected, []
 
+        if options.get('send_username_without_password', False):
+            print("MQTT authentication: username without a password (username hidden).", file=out)
         client = RepublishClient(options, ack_timeout=ack_timeout, connect_timeout=connect_timeout)
         client.connect()
         try:

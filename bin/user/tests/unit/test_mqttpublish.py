@@ -62,6 +62,7 @@ class TestMQTTConnectionOptions(unittest.TestCase):
         self.assertTrue(options['clientid'].startswith('MQTTPublish-'))
         self.assertIsNone(options['username'])
         self.assertIsNone(options['password'])
+        self.assertFalse(options['send_username_without_password'])
         self.assertIsNone(options['tls'])
         self.assertEqual(options['min_delay'], 1)
         self.assertEqual(options['max_delay'], 120)
@@ -103,6 +104,45 @@ class TestMQTTConnectionOptions(unittest.TestCase):
 
         self.assertEqual(options['username'], 'user')
         self.assertIsNone(options['password'])
+
+    def test_username_only_with_missing_password(self):
+        options = user.mqttpublish.mqtt_connection_options({
+            'username': 'api-key',
+            'send_username_without_password': 'true',
+        })
+
+        self.assertEqual(options['username'], 'api-key')
+        self.assertIsNone(options['password'])
+        self.assertTrue(options['send_username_without_password'])
+
+    def test_username_only_with_empty_password(self):
+        options = user.mqttpublish.mqtt_connection_options({
+            'username': 'api-key',
+            'password': '',
+            'send_username_without_password': 'true',
+        })
+
+        self.assertEqual(options['username'], 'api-key')
+        self.assertIsNone(options['password'])
+        self.assertTrue(options['send_username_without_password'])
+
+    def test_username_only_requires_a_nonempty_username(self):
+        with self.assertRaisesRegex(ValueError, 'requires a non-empty username'):
+            user.mqttpublish.mqtt_connection_options({'send_username_without_password': 'true'})
+
+    def test_username_only_rejects_a_password_without_leaking_it(self):
+        with self.assertRaisesRegex(ValueError, 'cannot use a password') as error:
+            user.mqttpublish.mqtt_connection_options({
+                'username': 'api-key',
+                'password': 'secret',
+                'send_username_without_password': 'true',
+            })
+
+        self.assertNotIn('secret', str(error.exception))
+
+    def test_username_only_rejects_an_invalid_flag(self):
+        with self.assertRaisesRegex(ValueError, "Invalid 'send_username_without_password' option"):
+            user.mqttpublish.mqtt_connection_options({'send_username_without_password': 'maybe'})
 
     def test_default_clientid(self):
         options = user.mqttpublish.mqtt_connection_options({}, default_clientid='tool')
@@ -247,6 +287,49 @@ class TestInit(unittest.TestCase):
             }))
 
         mock_logger.return_value.error.assert_not_called()
+
+    def test_username_only_authentication_redacts_username_in_logs(self):
+        SUT, _, mock_logger, _ = self._build_service({
+            'MQTTPublish': {
+                'username': 'secret-username',
+                'password': '',
+                'send_username_without_password': 'true',
+                'topics': {},
+            }
+        })
+
+        self.assertIsNone(SUT.mqtt_config['password'])
+        logged = repr(mock_logger.debug.call_args_list + mock_logger.info.call_args_list)
+        self.assertNotIn('secret-username', logged)
+        mock_logger.info.assert_any_call(
+            None, 'MQTT authentication: username without a password (username hidden).')
+
+    def test_legacy_authentication_keeps_username_in_configuration_logs(self):
+        _, _, mock_logger, _ = self._build_service({
+            'MQTTPublish': {
+                'username': 'legacy-user',
+                'password': 'legacy-password',
+                'topics': {},
+            }
+        })
+
+        self.assertIn('legacy-user', repr(mock_logger.debug.call_args_list))
+
+    def test_invalid_username_only_authentication_stops_startup(self):
+        with mock.patch('user.mqttcommon.Logger') as mock_logger:
+            with mock.patch('user.mqttpublish.PublishWeeWXThread') as mock_thread:
+                with self.assertRaisesRegex(ValueError, 'cannot use a password'):
+                    user.mqttpublish.MQTTPublish(mock.Mock(), configobj.ConfigObj({
+                        'MQTTPublish': {
+                            'stop_on_validation_errors': 'false',
+                            'username': 'api-key',
+                            'password': 'secret',
+                            'send_username_without_password': 'true',
+                        },
+                    }))
+
+        mock_logger.assert_not_called()
+        mock_thread.assert_not_called()
 
 class TestConfigurationValidation(unittest.TestCase):
     @staticmethod
