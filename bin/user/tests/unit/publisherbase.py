@@ -141,7 +141,7 @@ class PublisherBase(unittest.TestCase):
 
                 self.class_under_test(mock_logger_queue, None, mock_publisher, config, monitor_dict, api=self.api)
 
-                mock_username_pw_set.assert_not_called()
+                mock_username_pw_set.assert_called_once_with(config['username'], None)
 
     def test_password_set(self):
         mock_logger_queue = mock.Mock()

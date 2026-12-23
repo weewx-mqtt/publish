@@ -64,8 +64,11 @@ class TestInstallConfig(unittest.TestCase):
 
         self.assertEqual(section['username'], '')
         self.assertEqual(section['password'], '')
-        self.assertIsNone(user.mqttpublish.mqtt_connection_options(section)['username'])
-        self.assertIsNone(user.mqttpublish.mqtt_connection_options(section)['password'])
+        self.assertNotIn('send_username_without_password', section)
+        options = user.mqttpublish.mqtt_connection_options(section)
+        self.assertIsNone(options['username'])
+        self.assertIsNone(options['password'])
+        self.assertNotIn('send_username_without_password', options)
 
     def test_spec_credentials_ship_unset(self):
         spec = configobj.ConfigObj(user.mqttpublish.CONFIG_SPEC_TEXT.splitlines())
@@ -73,8 +76,11 @@ class TestInstallConfig(unittest.TestCase):
 
         self.assertEqual(section['username'], '')
         self.assertEqual(section['password'], '')
-        self.assertIsNone(user.mqttpublish.mqtt_connection_options(section)['username'])
-        self.assertIsNone(user.mqttpublish.mqtt_connection_options(section)['password'])
+        self.assertNotIn('send_username_without_password', section)
+        options = user.mqttpublish.mqtt_connection_options(section)
+        self.assertIsNone(options['username'])
+        self.assertIsNone(options['password'])
+        self.assertNotIn('send_username_without_password', options)
 
     def test_the_version_matches_the_module(self):
         self.assertEqual(self.install.VERSION, user.mqttpublish.VERSION)

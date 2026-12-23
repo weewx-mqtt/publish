@@ -89,5 +89,46 @@ class TestPublisher(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Invalid protocol'):
             self._create(config_dict, api=user.mqttcommon.API_V1)
 
+    def test_username_only_authentication_sets_username_without_password(self):
+        config_dict = {
+            'protocol': getattr(paho.mqtt.client, 'MQTTv311', 0),
+            'clientid': helpers.random_string(),
+            'log_mqtt': False,
+            'username': 'api-key',
+            'password': None,
+        }
+
+        SUT = self._create(config_dict)
+
+        SUT.client.username_pw_set.assert_called_once_with('api-key', None)
+
+    def test_password_authentication_remains_unchanged(self):
+        config_dict = {
+            'protocol': getattr(paho.mqtt.client, 'MQTTv311', 0),
+            'clientid': helpers.random_string(),
+            'log_mqtt': False,
+            'username': 'user',
+            'password': 'secret',
+        }
+
+        SUT = self._create(config_dict)
+
+        SUT.client.username_pw_set.assert_called_once_with('user', 'secret')
+
+    def test_no_username_does_not_set_credentials(self):
+        for password in (None, 'secret'):
+            with self.subTest(password=password):
+                config_dict = {
+                    'protocol': getattr(paho.mqtt.client, 'MQTTv311', 0),
+                    'clientid': helpers.random_string(),
+                    'log_mqtt': False,
+                    'username': None,
+                    'password': password,
+                }
+
+                SUT = self._create(config_dict)
+
+                SUT.client.username_pw_set.assert_not_called()
+
 if __name__ == '__main__':
     helpers.run_tests()

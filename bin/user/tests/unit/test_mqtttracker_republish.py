@@ -191,6 +191,31 @@ class TestRepublishConfig(unittest.TestCase):
 
         self.assertEqual(options['clientid'], 'republish-client')
 
+    def test_credentials_are_applied_to_the_republish_client(self):
+        cases = (
+            ({'username': 'api-key'}, ('api-key', None)),
+            ({'username': 'api-key', 'password': ''}, ('api-key', None)),
+            ({'username': 'user', 'password': 'secret'}, ('user', 'secret')),
+            ({}, None),
+            ({'password': 'secret'}, None),
+        )
+        for credentials, expected in cases:
+            with self.subTest(credentials=credentials):
+                section = self.config_dict['MQTTPublish']
+                section.pop('username', None)
+                section.pop('password', None)
+                section.update(credentials)
+                _, _, options = user.mqtttracker.republish_config(self.config_dict)
+                client = mock.Mock()
+
+                with mock.patch('user.mqttcommon.create_client', return_value=client):
+                    user.mqtttracker.RepublishClient(options)
+
+                if expected is None:
+                    client.username_pw_set.assert_not_called()
+                else:
+                    client.username_pw_set.assert_called_once_with(*expected)
+
 
 class TestSelectMessages(unittest.TestCase):
     def test_defaults_to_error_statuses(self):
@@ -575,6 +600,26 @@ class TestRepublish(DatabaseTestCase):
         self.assertEqual(republishes[0]['status'], user.mqttmessagetracker.STATUS_CONFIRMED)
         self.assertIn('confirmed', self.out.getvalue())
 
+    def test_username_only_notice_is_printed_only_when_publishing(self):
+        self.insert_original(make_row())
+        self.options.update({
+            'username': 'api-key',
+            'password': None,
+        })
+        notice = 'MQTT authentication: username without a password (username hidden).'
+
+        user.mqtttracker.republish(
+            self.database_dict, TABLE, self.options, dry_run=True, out=self.out)
+        self.assertNotIn(notice, self.out.getvalue())
+
+        self.out = io.StringIO()
+        with mock.patch('user.mqtttracker.RepublishClient', return_value=FakeClient()):
+            user.mqtttracker.republish(
+                self.database_dict, TABLE, self.options, dry_run=False, out=self.out)
+
+        self.assertIn(notice, self.out.getvalue())
+        self.assertNotIn('api-key', self.out.getvalue())
+
     def test_missing_database_is_a_config_error(self):
         weedb.drop(self.database_dict)
 
@@ -656,6 +701,19 @@ class TestRun(unittest.TestCase):
             self.assertEqual(self.run_tool('--publish'), 1)
 
         self.assertIn('no broker', self.err.getvalue())
+
+    def test_username_only_configuration_publishes_without_exposing_username(self):
+        self.add_unconfirmed()
+        config = configobj.ConfigObj(self.config_file, file_error=True)
+        config['MQTTPublish']['username'] = 'api-key'
+        config.write()
+
+        with mock.patch('user.mqtttracker.RepublishClient', return_value=FakeClient()):
+            return_code = self.run_tool('--publish')
+
+        self.assertEqual(return_code, 0)
+        self.assertIn('username without a password (username hidden)', self.out.getvalue())
+        self.assertNotIn('api-key', self.out.getvalue() + self.err.getvalue())
 
     def test_missing_config_exits_two(self):
         options = user.mqtttracker.build_parser().parse_args(['--config', '/does/not/exist/weewx.conf', 'republish'])

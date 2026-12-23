@@ -98,11 +98,26 @@ class TestMQTTConnectionOptions(unittest.TestCase):
         self.assertIsNone(options['username'])
         self.assertIsNone(options['password'])
 
-    def test_a_blank_shipped_password_leaves_a_configured_username_anonymous(self):
-        options = user.mqttpublish.mqtt_connection_options({'username': 'user', 'password': ''})
+    def test_username_only_with_missing_or_empty_password(self):
+        for password_line in ('', 'password =\n'):
+            with self.subTest(password_line=password_line):
+                section = configobj.ConfigObj(['username = api-key\n', password_line])
+                options = user.mqttpublish.mqtt_connection_options(section)
 
-        self.assertEqual(options['username'], 'user')
-        self.assertIsNone(options['password'])
+                self.assertEqual(options['username'], 'api-key')
+                self.assertIsNone(options['password'])
+
+    def test_literal_none_remains_a_password(self):
+        section = configobj.ConfigObj(['username = user\n', 'password = None\n'])
+        options = user.mqttpublish.mqtt_connection_options(section)
+
+        self.assertEqual(options['password'], 'None')
+
+    def test_password_without_username_is_preserved_in_options(self):
+        options = user.mqttpublish.mqtt_connection_options({'password': 'secret'})
+
+        self.assertIsNone(options['username'])
+        self.assertEqual(options['password'], 'secret')
 
     def test_default_clientid(self):
         options = user.mqttpublish.mqtt_connection_options({}, default_clientid='tool')
@@ -247,6 +262,33 @@ class TestInit(unittest.TestCase):
             }))
 
         mock_logger.return_value.error.assert_not_called()
+
+    def test_username_only_authentication_redacts_username_in_logs(self):
+        for password in (None, ''):
+            with self.subTest(password=password):
+                section = {'username': 'secret-username', 'topics': {}}
+                if password is not None:
+                    section['password'] = password
+                SUT, _, mock_logger, _ = self._build_service({'MQTTPublish': section})
+
+                self.assertIsNone(SUT.mqtt_config['password'])
+                logged = repr(mock_logger.debug.call_args_list + mock_logger.info.call_args_list)
+                self.assertNotIn('secret-username', logged)
+                self.assertIn('Sanitized configuration', logged)
+                self.assertIn('Sanitized MQTT configuration', logged)
+                mock_logger.info.assert_any_call(
+                    None, 'MQTT authentication: username without a password (username hidden).')
+
+    def test_legacy_authentication_keeps_username_in_configuration_logs(self):
+        _, _, mock_logger, _ = self._build_service({
+            'MQTTPublish': {
+                'username': 'legacy-user',
+                'password': 'legacy-password',
+                'topics': {},
+            }
+        })
+
+        self.assertIn('legacy-user', repr(mock_logger.debug.call_args_list))
 
 class TestConfigurationValidation(unittest.TestCase):
     @staticmethod

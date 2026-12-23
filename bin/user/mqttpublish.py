@@ -48,7 +48,7 @@ from user.weewx_common import ConfigValidator, apply_stop_on_validation_errors
 
 # All the weewx-mqtt extensions ship their own copy of mqttcommon. Fail loudly when the
 # loaded copy is older than this extension needs, instead of with a mysterious error later.
-if getattr(mqttcommon, 'MQTTCOMMON_API', (0, 0)) < (1, 4):
+if getattr(mqttcommon, 'MQTTCOMMON_API', (0, 0)) < (1, 5):
     raise ImportError("user.mqttcommon is too old. An older weewx-mqtt extension likely overwrote it during"
                       " install; reinstall or upgrade all the weewx-mqtt extensions.")
 
@@ -90,9 +90,13 @@ CONFIG_SPEC_TEXT = """ \
     # Default is 60.
     keepalive = 60
 
+    # Supported authentication depends on the broker:
+    # - Leave username and password unset for anonymous access.
+    # - Set only username for username-only authentication (i.e. API key).
+    # - Set both username and password for username/password authentication.
+    #
     # The password for broker authentication.
-    # Set both username and password, or neither.
-    # Default is unset; leave both unset when the broker allows anonymous access.
+    # Default is unset.
     password =
 
     # The port to connect to.
@@ -105,8 +109,7 @@ CONFIG_SPEC_TEXT = """ \
     protocol = MQTTv311
 
     # The username for broker authentication.
-    # Set both username and password, or neither.
-    # Default is unset; leave both unset when the broker allows anonymous access.
+    # Default is unset.
     username =
 
     # A list of plugins for MQTTPublish.
@@ -933,6 +936,7 @@ class MQTTPublish(StdService):  # pylint: disable=too-many-instance-attributes
         self.name = self.__class__.__name__
 
         service_dict = config_dict.get('MQTTPublish', {})
+        username_only = bool(service_dict.get('username')) and not service_dict.get('password')
 
         # The logger starts the thread that logs queued messages, so its queue has to exist first.
         self.multiprocess = to_bool(service_dict.get('multiprocess', False))
@@ -943,6 +947,8 @@ class MQTTPublish(StdService):  # pylint: disable=too-many-instance-attributes
         self.plugins = self._configure_plugins(config_dict, service_dict)
 
         exclude_keys = ['password']
+        if username_only:
+            exclude_keys.append('username')
         sanitized_service_dict = {k: service_dict[k] for k in set(service_dict.keys()) - set(exclude_keys)}
         self.logger.debug(None, f"Sanitized configuration (removed: {', '.join(exclude_keys)}): "
                                 f"{sanitized_service_dict}.")
@@ -1072,10 +1078,15 @@ class MQTTPublish(StdService):  # pylint: disable=too-many-instance-attributes
 
         mqtt_config['lwt'] = service_dict.get('availability_topic', {})
 
+        username_only = bool(mqtt_config['username']) and mqtt_config['password'] is None
         exclude_keys = ['password']
+        if username_only:
+            exclude_keys.append('username')
         sanitized_mqtt_config = {k: mqtt_config[k] for k in set(mqtt_config.keys()) - set(exclude_keys)}
         self.logger.debug(None, f"Sanitized MQTT configuration (removed: {', '.join(exclude_keys)}): "
                                 f"{sanitized_mqtt_config}.")
+        if username_only:
+            self.logger.info(None, "MQTT authentication: username without a password (username hidden).")
 
         monitor_config = {
             'monitor_queue': service_dict.get('monitor_queue'),
@@ -2033,7 +2044,6 @@ See https://weewx-mqtt.github.io/publish/configurator-mode/ for more information
                                section_deprecated_options=MQTTPublishConfiguration.deprecated_options,
                                error_msgs=error_msgs,
                                warn_msgs=warn_msgs)
-
         # A --top-level input is only the stanza, so the plugin sections are not available.
         # The hook is handed the stanza body; the full file the configurator loaded carries the
         # top-level plugin sections.

@@ -221,8 +221,8 @@ The default value is `true`.
 #### password
 
 The password for broker authentication.
-Set both `username` and `password`, or neither.
-The default is unset.
+The default is unset. An empty value is treated as unset. The literal text `None` is a password.
+See [username](#username) for the supported authentication modes.
 
 #### port
 
@@ -237,6 +237,24 @@ The default value is `MQTTv311`.
 
 #### username
 
-The username for broker authentication.
-Set both `username` and `password`, or neither.
-The default is unset; leave both unset when the broker allows anonymous access.
+The username for broker authentication. The default is unset.
+Depending on the broker, configure one of these authentication modes:
+
+- Leave both `username` and `password` unset for an anonymous connection attempt.
+- Set `username` and leave `password` unset or empty to send only the username,
+  for example when the username is an API key.
+- Set both `username` and `password` to send both credentials.
+
+For example, to send an API key as the username:
+
+```ini
+[MQTTPublish]
+    username = YOUR_API_KEY
+    password =
+```
+
+When a username is sent without a password, MQTTPublish hides it in its configuration logs.
+Use TLS when the username is a secret and protect the configuration file and other logs as well.
+
+Previously, configuring a username without a password caused an anonymous connection attempt,
+now the username is sent. The broker decides whether to accept the connection.

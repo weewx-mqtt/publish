@@ -172,6 +172,20 @@ class TestValidate(ValidationHelpers):
         self.assertEqual(return_code, 1)
         self.assertIn('A value is required for MQTTPublish-host.', out)
 
+    def test_credential_combinations_are_valid(self):
+        for credentials in (
+                '    username = api-key\n',
+                '    username = api-key\n    password =\n',
+                '    username = user\n    password = secret\n',
+                '    password = secret\n'):
+            with self.subTest(credentials=credentials):
+                return_code, out, err = self._validate(
+                    '[MQTTPublish]\n    enable = false\n' + credentials)
+
+                self.assertEqual(return_code, 0)
+                self.assertEqual(out, '')
+                self.assertEqual(err, '')
+
     def test_deprecated_option_is_a_warning(self):
         return_code, out, err = self._validate('[MQTTPublish]\n    binding = loop\n')
 
