@@ -36,6 +36,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- A configured username without a password is now sent to the broker, previously MQTTPublish and
+  `mqtttracker republish` attempted an anonymous connection instead.
 - Shutdown:
   - Threads and processes are stopped with timeouts, and shutdown log messages are consistent.
   - A QoS > 0 publish that paho queues while disconnected is now tracked as in flight, so shutdown
@@ -61,9 +63,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Add opt-in `send_username_without_password` for username-only broker authentication in MQTTPublish
-  and `mqtttracker republish`. It defaults to `false`, requires a non-empty username and an unset or
-  empty password, and hides the username in the related logs.
+- Support username-only broker authentication in MQTTPublish and `mqtttracker republish` when the
+  password is unset or empty. The username is hidden in the related configuration logs and output.
 - Added configure mode to the `mqttpublish` command, using the shared `user.weewx_common`
   configurator (API 1.2): `--create-example`, `--print-configspec`, `--validate`, `--export`,
   `--add-from`, `--update-from`, `--replace-with`, `--remove`, `--output`, `--no-backup`,

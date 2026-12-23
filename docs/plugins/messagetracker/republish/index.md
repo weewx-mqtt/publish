@@ -101,8 +101,9 @@ It reads the tracker database and publishes without MQTTPublish, which does not 
 republish as a new publish.
 
 The command uses the connection settings in the same configuration file's `[MQTTPublish]` section,
-including `send_username_without_password`; see [Common options](../../../common-options/index.md).
-In username-only mode, it indicates the authentication mode without logging the username.
+including username-only authentication; see [Common options](../../../common-options/index.md).
+When publishing with a username and no password, it indicates the authentication mode without
+printing the username.
 
 `mqtttracker` is one tool with three subcommands: `republish`, `prune` and `status`. The config
 file is a global `--config` option, so it comes before the subcommand.

@@ -72,21 +72,18 @@ MQTTPUBLISH_CONFIG = """
     # Default is MQTTv311,
     protocol = MQTTv311
 
+    # Supported authentication depends on the broker:
+    # - Leave username and password unset for anonymous access.
+    # - Set only username for username-only authentication (i.e. API key).
+    # - Set both username and password for username/password authentication.
+    #
     # The username for broker authentication.
-    # Set both username and password, or neither, unless send_username_without_password is true.
-    # Default is unset; leave both unset when the broker allows anonymous access.
+    # Default is unset.
     username =
 
     # The password for broker authentication.
-    # Set both username and password, or neither, unless send_username_without_password is true.
-    # Default is unset; leave both unset when the broker allows anonymous access.
+    # Default is unset.
     password =
-
-    # Send the username without a password.
-    # Requires a non-empty username and an unset or empty password.
-    # For example, some brokers expect an API key in the username field.
-    # Default is false.
-    send_username_without_password = false
 
     # A list of plugins for MQTTPublish.
     # Each entry must have a corresponding section, [plugin-name] in the weewx configuration file.

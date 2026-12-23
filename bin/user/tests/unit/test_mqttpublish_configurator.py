@@ -172,42 +172,19 @@ class TestValidate(ValidationHelpers):
         self.assertEqual(return_code, 1)
         self.assertIn('A value is required for MQTTPublish-host.', out)
 
-    def test_username_only_authentication_is_valid(self):
-        return_code, out, err = self._validate(
-            '[MQTTPublish]\n    enable = false\n'
-            '    username = api-key\n'
-            '    send_username_without_password = true\n')
+    def test_credential_combinations_are_valid(self):
+        for credentials in (
+                '    username = api-key\n',
+                '    username = api-key\n    password =\n',
+                '    username = user\n    password = secret\n',
+                '    password = secret\n'):
+            with self.subTest(credentials=credentials):
+                return_code, out, err = self._validate(
+                    '[MQTTPublish]\n    enable = false\n' + credentials)
 
-        self.assertEqual(return_code, 0)
-        self.assertEqual(out, '')
-        self.assertEqual(err, '')
-
-    def test_username_only_requires_a_nonempty_username(self):
-        return_code, out, _ = self._validate(
-            '[MQTTPublish]\n    enable = false\n'
-            '    send_username_without_password = true\n')
-
-        self.assertEqual(return_code, 1)
-        self.assertIn('Username-only authentication requires a non-empty username.', out)
-
-    def test_username_only_rejects_a_password_without_echoing_it(self):
-        return_code, out, _ = self._validate(
-            '[MQTTPublish]\n    enable = false\n'
-            '    username = api-key\n'
-            '    password = secret\n'
-            '    send_username_without_password = true\n')
-
-        self.assertEqual(return_code, 1)
-        self.assertIn('Username-only authentication cannot use a password.', out)
-        self.assertNotIn('secret', out)
-
-    def test_username_only_rejects_an_invalid_flag(self):
-        return_code, out, _ = self._validate(
-            '[MQTTPublish]\n    enable = false\n'
-            '    send_username_without_password = maybe\n')
-
-        self.assertEqual(return_code, 1)
-        self.assertIn("Invalid 'send_username_without_password' option; expected a boolean.", out)
+                self.assertEqual(return_code, 0)
+                self.assertEqual(out, '')
+                self.assertEqual(err, '')
 
     def test_deprecated_option_is_a_warning(self):
         return_code, out, err = self._validate('[MQTTPublish]\n    binding = loop\n')

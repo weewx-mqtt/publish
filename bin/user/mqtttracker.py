@@ -330,8 +330,7 @@ class RepublishClient:  # pylint: disable=too-many-instance-attributes
         self.client.on_connect = user.mqttcommon.adapt_callback(self.api, 'on_connect', self._on_connect)
         self.client.on_publish = user.mqttcommon.adapt_callback(self.api, 'on_publish', self._on_publish)
         user.mqttcommon.apply_credentials(
-            self.client, options['username'], options['password'],
-            username_only=options.get('send_username_without_password', False))
+            self.client, options['username'], options['password'])
 
         tls_dict = options.get('tls')
         if tls_dict and to_bool(tls_dict.get('enable', True)):
@@ -460,7 +459,7 @@ def republish(database_dict, table, options, *, statuses=None,
         if dry_run or not selected:
             return selected, []
 
-        if options.get('send_username_without_password', False):
+        if options.get('username') and not options.get('password'):
             print("MQTT authentication: username without a password (username hidden).", file=out)
         client = RepublishClient(options, ack_timeout=ack_timeout, connect_timeout=connect_timeout)
         client.connect()
